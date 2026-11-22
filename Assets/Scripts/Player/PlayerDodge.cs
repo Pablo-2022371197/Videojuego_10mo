@@ -35,6 +35,9 @@ public sealed class PlayerDodge : MonoBehaviour
     [SerializeField] PlayerLockOn playerLockOn;
     [SerializeField] MovementConfig movementConfig;
     [SerializeField] Transform cameraTransform;
+    [SerializeField] Health health;
+    [SerializeField] PlayerHitReact playerHitReact;
+    [SerializeField] PlayerHealUse playerHealUse;
 
     Rigidbody _rigidbody;
 
@@ -65,6 +68,12 @@ public sealed class PlayerDodge : MonoBehaviour
             playerLockOn = GetComponent<PlayerLockOn>();
         if (cameraTransform == null && Camera.main != null)
             cameraTransform = Camera.main.transform;
+        if (health == null)
+            health = GetComponent<Health>();
+        if (playerHitReact == null)
+            playerHitReact = GetComponent<PlayerHitReact>();
+        if (playerHealUse == null)
+            playerHealUse = GetComponent<PlayerHealUse>();
     }
 
     /// <summary>
@@ -78,6 +87,9 @@ public sealed class PlayerDodge : MonoBehaviour
         if (_isDodging)
             return;
 
+        if (health != null && !health.IsAlive)
+            return;
+
         if (inputReader == null || !inputReader.DodgePressedThisFrame)
             return;
 
@@ -85,6 +97,12 @@ public sealed class PlayerDodge : MonoBehaviour
             return;
 
         if (playerAttack != null && playerAttack.IsMovementLocked)
+            return;
+
+        if (playerHitReact != null && playerHitReact.IsMovementLocked)
+            return;
+
+        if (playerHealUse != null && playerHealUse.IsMovementLocked)
             return;
 
         _dodgeRequested = true;
@@ -95,6 +113,12 @@ public sealed class PlayerDodge : MonoBehaviour
     /// </summary>
     void FixedUpdate()
     {
+        if (health != null && !health.IsAlive)
+        {
+            InterruptForHit();
+            return;
+        }
+
         if (!_isDodging && _dodgeRequested)
         {
             _dodgeRequested = false;
@@ -151,6 +175,17 @@ public sealed class PlayerDodge : MonoBehaviour
         _isLeanActive = true;
 
         playerAttack?.CancelAttackForDodge();
+    }
+
+    /// <summary>
+    /// Corta el esquive al recibir un hit (sin esperar el lean out).
+    /// </summary>
+    public void InterruptForHit()
+    {
+        _dodgeRequested = false;
+        if (_isDodging)
+            EndDodgeMovement();
+        _isLeanActive = false;
     }
 
     /// <summary>

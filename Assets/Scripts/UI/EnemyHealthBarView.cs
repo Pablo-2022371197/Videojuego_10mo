@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Barra de vida roja arriba-centro; visible en rango de lock-on, sin texto numérico.
+/// Barra de vida roja arriba-centro con rastro blancuzco; visible en rango de lock-on, sin texto numérico.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class EnemyHealthBarView : MonoBehaviour
@@ -10,7 +10,11 @@ public sealed class EnemyHealthBarView : MonoBehaviour
     [SerializeField] PlayerLockOn playerLockOn;
     [SerializeField] Health targetHealth;
     [SerializeField] RectTransform fillRect;
+    [SerializeField] RectTransform trailRect;
     [SerializeField] CanvasGroup canvasGroup;
+    HealthBarTrail trail = new HealthBarTrail();
+
+    Graphic _trailGraphic;
 
     static Sprite _uiSprite;
 
@@ -68,10 +72,15 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         fillImage.color = new Color(0.85f, 0.1f, 0.1f, 1f);
         fillImage.raycastTarget = false;
 
+        var trailLogic = HealthBarTrail.CreateBound();
+        var trailLayer = HealthBarTrail.EnsureChild(barRoot.transform, GetOrCreateBarSprite(), trailLogic.TrailColor);
+
         var view = barRoot.AddComponent<EnemyHealthBarView>();
-        view.Configure(lockOn, health);
         view.fillRect = fill;
+        view.trailRect = trailLayer;
+        view.trail = trailLogic;
         view.canvasGroup = group;
+        view.Configure(lockOn, health);
         return view;
     }
 
@@ -112,12 +121,19 @@ public sealed class EnemyHealthBarView : MonoBehaviour
     }
 
     /// <summary>
-    /// Asigna referencias tras crear la UI en runtime.
+    /// Asigna referencias tras crear la UI en runtime. Si cambia el objetivo, reinicia el rastro.
     /// </summary>
     public void Configure(PlayerLockOn lockOn, Health health)
     {
+        var healthChanged = targetHealth != health;
         playerLockOn = lockOn;
         targetHealth = health;
+        if (healthChanged)
+        {
+            if (trail == null)
+                trail = HealthBarTrail.CreateBound();
+            trail.ResetTo(health != null ? Mathf.Clamp01(health.Normalized) : 0f);
+        }
     }
 
     /// <summary>
@@ -135,7 +151,10 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         if (canvasGroup == null)
             canvasGroup = GetComponent<CanvasGroup>();
 
+        EnsureTrailLayer();
         ResolveReferences();
+        if (targetHealth != null)
+            trail.ResetTo(Mathf.Clamp01(targetHealth.Normalized));
     }
 
     void ResolveReferences()
@@ -152,11 +171,34 @@ public sealed class EnemyHealthBarView : MonoBehaviour
     }
 
     /// <summary>
-    /// Actualiza ancho del fill y visibilidad según rango y vida.
+    /// Crea el hijo Trail si la barra vino sin él (p. ej. setup de editor).
+    /// </summary>
+    void EnsureTrailLayer()
+    {
+        if (trail == null)
+            trail = HealthBarTrail.CreateBound();
+        else
+            trail.Bind(HealthBarTrailConfig.LoadDefault());
+
+        if (trailRect == null)
+        {
+            trailRect = HealthBarTrail.EnsureChild(
+                transform,
+                GetOrCreateBarSprite(),
+                trail.TrailColor);
+        }
+
+        if (trailRect != null && _trailGraphic == null)
+            _trailGraphic = trailRect.GetComponent<Graphic>();
+    }
+
+    /// <summary>
+    /// Actualiza rastro y fill; oculta la barra fuera de rango. El rastro sigue animando oculta.
     /// </summary>
     void LateUpdate()
     {
         ResolveReferences();
+        EnsureTrailLayer();
 
         if (fillRect == null)
             return;
@@ -170,13 +212,9 @@ public sealed class EnemyHealthBarView : MonoBehaviour
             canvasGroup.blocksRaycasts = false;
         }
 
-        if (!show)
-            return;
-
-        var normalized = Mathf.Clamp01(targetHealth.Normalized);
-        fillRect.anchorMin = new Vector2(0f, 0f);
-        fillRect.anchorMax = new Vector2(normalized, 1f);
-        fillRect.offsetMin = Vector2.zero;
-        fillRect.offsetMax = Vector2.zero;
+        var normalized = targetHealth != null ? Mathf.Clamp01(targetHealth.Normalized) : 0f;
+        trail.Notify(normalized);
+        trail.Tick(Time.deltaTime);
+        trail.Apply(fillRect, trailRect, _trailGraphic);
     }
 }

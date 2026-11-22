@@ -12,22 +12,22 @@ Assets/
 ├── Prefabs/
 │   ├── Player/               # Archangel.prefab, PlayerCamera.prefab
 │   ├── Enemies/              # TargetDummy.prefab (cápsula de prueba)
-│   ├── Items/                # Placeholder (vacío)
+│   ├── Items/                # DamagePad.prefab, HealGlow.prefab (props de mapa)
 │   └── TestCamera.prefab     # Cámara libre mapa/jefes (sin instanciar al jugador)
 ├── Scenes/
 │   ├── SampleScene.unity     # Bootstrap: luz, volume, AdditiveSceneLoader
 │   ├── PlayerSandbox.unity   # Dueño: jugador (prefabs Archangel + cámara)
-│   ├── Level_Arena.unity     # Dueño: mapa (suelo, props, spawns, dummy)
+│   ├── Level_Arena.unity     # Dueño: mapa (suelo, props, spawns, dummy, DamagePad, HealGlow)
 │   └── BossSandbox.unity     # Dueño: jefes (vacía; colocar prefabs de boss aquí)
 ├── Settings/                 # URP (PC/Mobile, volumes)
 ├── UI/                       # Placeholder de sprites/canvas (el código UI está en Scripts/UI)
 ├── personajes/protagonista/  # Modelo FBX, texturas, materiales, Archangel_Preview.controller
 │                             # No tocar source/ (dump del modelo)
 └── Scripts/
-    ├── Player/               # Input, movimiento, preview de animaciones
-    ├── Combat/               # Ataque, hitbox, vida, lock-on
+    ├── Player/               # Input, movimiento, dodge, muerte, preview de animaciones
+    ├── Combat/               # Ataque, hitbox, vida, lock-on, zona de daño, pickup de cura
     ├── Camera/               # Órbita del jugador + TestFlyCamera (preview mapa/jefes)
-    ├── UI/                   # Retícula de lock-on y barra de vida
+    ├── UI/                   # Retícula, barras de vida (rastro blancuzco de daño/cura)
     ├── Enemies/              # Placeholder (vacío; jefes irán aquí)
     ├── Systems/              # AdditiveSceneLoader, SpawnPoint
     └── Editor/               # Menús Tools/* para cablear escena y animator
@@ -51,16 +51,20 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 | `ThirdPersonCameraConfig.asset` | `ThirdPersonCameraConfig` | Distancia, pivote, sensibilidad, límites de pitch. |
 | `LockOnConfig.asset` | `LockOnConfig` | Rango de lock, suavizado de cámara, altura en pantalla del objetivo (`ScreenAnchorNormalizedY`, 0.6 = 3/5 del alto). |
 | `CombatConfig.asset` | `CombatConfig` | Daño y ventana de hitbox en tiempo **normalizado del clip** (`HitboxStartNormalized` / `HitboxEndNormalized`). No retocar esas ventanas a ojo: están medidas contra la animación. |
+| `HealthBarTrailConfig.asset` | `HealthBarTrailConfig` | Hold, duración del recorte y color del rastro blancuzco de las barras de vida. |
 
 ## Flujo en runtime (Archangel)
 
 ```text
-PlayerInputReader (-50)     → MoveInput, Attack, LockOn, Dodge (Shift toque / B mando)
+PlayerInputReader (-50)     → MoveInput, Attack, LockOn, Dodge, Heal (R / D-pad Up)
         ↓
 PlayerLockOn (-40)          → Q / stick derecho: fija TargetTest; suelta al alejarse
-PlayerMotor                 → Rigidbody + WASD relativo a cámara (strafe en lock; desliza en paredes)
+PlayerMotor                 → Rigidbody + WASD relativo a cámara (strafe en lock; desliza en paredes; se para al morir)
 PlayerDodge (+100 Fixed)    → esquive; inclinación procedural; bloquea motor/ataques solo durante el desplazamiento
 PlayerAttack (+50)          → un click = un golpe; combo; hitbox por tiempo normalizado; lock de locomoción hasta movementUnlock
+PlayerDeath                 → al 0 HP: archangel_die y el cuerpo se queda; no revive con cura
+PlayerHitReact              → daño no letal: archangel_hit; bloquea locomoción hasta movementUnlockLeadMs antes del final
+PlayerHealUse               → cargas de cura; R gasta 1 (40 HP) si falta vida; lock 0.5 s + partículas teal
 SwordHitbox                 → trigger en la espada; un impacto por swing dentro de la ventana del clip
 AnimationPreviewHotkeys     → teclas 0-9 (debug / preview de clips)
 ```
@@ -84,29 +88,35 @@ Si Play carga al Arcángel, `TestFlyCamera` se apaga sola.
 
 ```text
 LockOnReticleView           → círculo blanco sobre AimWorldPoint del enemigo fijado
-EnemyHealthBarView          → barra roja superior; visible si el objetivo está en rango de lock
+EnemyHealthBarView          → barra roja superior + rastro blancuzco; visible si el objetivo está en rango de lock
+PlayerHealthBarView         → barra roja esquina inferior izquierda + rastro blancuzco + contador de cargas
 ```
 
 **TargetTest**
 
 ```text
 LockOnTarget                → marca el dummy como objetivo (Aim Height = punto de retícula)
-Health                      → HP; al 0 se destruye y se suelta el lock
+Health                      → HP; al 0 se destruye (dummy) o se queda el cuerpo (jugador)
 ```
 
 ## Scripts principales
 
 | Script | Carpeta | Responsabilidad |
 |--------|---------|-----------------|
-| `PlayerInputReader` | Player | Lee mapa **Player** del `.inputactions`; expone movimiento, ataque y lock-on. |
-| `PlayerMotor` | Player | Física de movimiento (`linearVelocity`), giro hacia la cámara o el lock, deslizamiento en paredes. |
+| `PlayerInputReader` | Player | Lee mapa **Player** del `.inputactions`; expone movimiento, ataque, lock-on, dodge y heal. |
+| `PlayerMotor` | Player | Física de movimiento (`linearVelocity`), giro hacia la cámara o el lock, deslizamiento en paredes. Se detiene si `Health` llega a 0. |
 | `PlayerDodge` | Player | Esquive: distancia/velocidad/cooldown; lean 20°; con lock-on el yaw sigue al enemigo y la inclinación va al dodge. |
+| `PlayerDeath` | Player | Escucha `Health.Died`, reproduce `archangel_die` y crea la barra de vida del jugador. |
+| `PlayerHitReact` | Player | Escucha `Health.Damaged`, reproduce `archangel_hit` y bloquea movimiento/giro hasta `movementUnlockLeadMs` (ms) antes de que acabe el clip. |
+| `PlayerHealUse` | Player | Cargas de cura. R / D-pad Up gasta 1 (40 HP) si falta vida y hay cargas; bloquea locomoción 0.5 s y emite partículas verde azulado. |
 | `MovementConfig` | Player | Velocidad y velocidad de giro (asset en `Data/`). |
-| `AnimationPreviewHotkeys` | Player | Teclas 0-9 para probar clips; vuelve a idle con CrossFade. |
+| `AnimationPreviewHotkeys` | Player | Teclas 0-9 para probar clips; vuelve a idle con CrossFade (excepto `archangel_die` / `archangel_hit`). |
 | `PlayerAttack` | Combat | Click → `archangel_attack00` / `archangel_attack01`; combo; hitbox normalizada; `movementUnlockNormalizedTime` suelta movimiento y giro; `CancelAttackForDodge`. |
 | `SwordHitbox` | Combat | Cápsula trigger en la malla de la espada; un hit por swing. |
 | `CombatConfig` | Combat | Daño y ventana de hitbox (asset en `Data/`). |
-| `Health` | Combat | Vida del dummy; destroy al llegar a 0. |
+| `Health` | Combat | Vida compartida. Dummy: `destroyOnDeath`. Jugador: 100 HP, no se destruye; `Heal` no revive. |
+| `DamageZone` | Combat | Cuadrado rojo: 10 daño al entrar y cada segundo. Solo el jugador. Prefab `Prefabs/Items/DamagePad`. |
+| `HealPickup` | Combat | Brillo verde azulado: suma 3 cargas y desaparece (no cura al recoger). Prefab `Prefabs/Items/HealGlow`. |
 | `PlayerLockOn` | Combat | Toggle de lock sobre `LockOnTarget`; rango y ruptura. |
 | `LockOnConfig` | Combat | Distancias, suavizado y ancla vertical en pantalla (asset en `Data/`). |
 | `LockOnTarget` | Combat | Punto de apuntado (`Aim Height`) para cámara y retícula. |
@@ -115,7 +125,10 @@ Health                      → HP; al 0 se destruye y se suelta el lock
 | `ThirdPersonCameraConfig` | Camera | Distancia, sensibilidad, pitch (asset en `Data/`). |
 | `TestFlyCamera` | Camera | Cámara libre de preview. Teclado/mouse directo. No usa el mapa Player del Input System. |
 | `LockOnReticleView` | UI | Sigue `AimWorldPoint` en pantalla. |
-| `EnemyHealthBarView` | UI | Fill de HP; sprite blanco generado en código (el fill se tiñe de rojo). |
+| `HealthBarTrail` | UI | Rastro blancuzco de daño/cura; tiempos y color en `HealthBarTrailConfig`. |
+| `HealthBarTrailConfig` | UI | Hold, recorte y color del rastro (asset en `Data/`). |
+| `EnemyHealthBarView` | UI | Fill rojo del enemigo + rastro blanco; visible si el objetivo está en rango de lock. |
+| `PlayerHealthBarView` | UI | Fill rojo del jugador + rastro blanco, ancla abajo-izquierda; contador de cargas encima. |
 | `AdditiveSceneLoader` | Systems | En bootstrap: carga PlayerSandbox, Level_Arena y BossSandbox. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |
 
@@ -130,6 +143,7 @@ Definidas en [`Assets/Input/InputSystem_Actions.inputactions`](../Input/InputSys
 | **Attack** | Click izquierdo (golpes) |
 | **LockOn** | Q / click stick derecho (fijar enemigo) |
 | **Dodge** | **Shift** (toque) / **B** (mando, `buttonEast`) |
+| **Heal** | **R** / **D-pad Up** (gasta 1 carga, 40 HP; no hace nada con vida llena o 0 cargas) |
 | **Sprint** | Misma tecla **Shift** con interacción **Hold** (reservado; correr no implementado) |
 
 **Dodge:** solo si el ataque ya desbloqueó movimiento (`movementUnlockNormalizedTime`). Sin WASD, esquiva hacia donde mira el modelo. Con WASD, hacia input relativo a cámara. El **desplazamiento** bloquea motor y ataques; la **vuelta de inclinación** puede durar más y no bloquea golpes.

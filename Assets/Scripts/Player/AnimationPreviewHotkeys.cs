@@ -14,6 +14,7 @@ public class AnimationPreviewHotkeys : MonoBehaviour
     const float CrossFadeDuration = 0.15f;
 
     [SerializeField] Animator animator;
+    [SerializeField] Health health;
 
     [Tooltip("Nombres de estado para las teclas 0-9 (clips que no son idle).")]
     [SerializeField]
@@ -50,6 +51,8 @@ public class AnimationPreviewHotkeys : MonoBehaviour
     {
         if (animator == null)
             animator = GetComponent<Animator>();
+        if (health == null)
+            health = GetComponent<Health>();
     }
 
     /// <summary>
@@ -66,6 +69,9 @@ public class AnimationPreviewHotkeys : MonoBehaviour
     void Update()
     {
         if (animator == null || stateNamesByKey == null)
+            return;
+
+        if (health != null && !health.IsAlive)
             return;
 
         HandleHotkeys();
@@ -111,7 +117,8 @@ public class AnimationPreviewHotkeys : MonoBehaviour
             return;
         }
 
-        if (info.IsName("archangel_attack00") || info.IsName("archangel_attack01"))
+        if (info.IsName("archangel_attack00") || info.IsName("archangel_attack01")
+            || info.IsName("archangel_hit") || info.IsName("archangel_die"))
             return;
 
         if (info.normalizedTime < 1f)

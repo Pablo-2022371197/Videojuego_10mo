@@ -17,6 +17,7 @@ public static class ArchangelPreviewControllerBuilder
     const string ControllerPath = "Assets/personajes/protagonista/Archangel_Preview.controller";
 
     const string IdleName = "archangel_stand";
+    const string DieName = "archangel_die";
 
     static readonly string[] HotkeyStates =
     {
@@ -54,7 +55,7 @@ public static class ArchangelPreviewControllerBuilder
     }
 
     /// <summary>
-    /// Borra y recrea el controller: idle en loop y transiciones de salida (0.15 s) desde cada clip one-shot.
+    /// Borra y recrea el controller: idle en loop y transiciones de salida (0.15 s) desde cada clip one-shot excepto die.
     /// </summary>
     public static void Rebuild()
     {
@@ -94,6 +95,10 @@ public static class ArchangelPreviewControllerBuilder
 
             var state = sm.AddState(stateName);
             state.motion = clip;
+
+            // Die se queda en el último frame; el resto vuelve a idle.
+            if (stateName == DieName)
+                continue;
 
             var back = state.AddTransition(idleState);
             back.hasExitTime = true;

@@ -14,12 +14,13 @@ Roles:
 |---------|--------|-----------|
 | `Assets/Scenes/SampleScene.unity` | todos (casi no se toca) | Luz, Volume, `AdditiveSceneLoader` |
 | `Assets/Scenes/PlayerSandbox.unity` | **jugador** | Instancia de Archangel + cámara |
-| `Assets/Scenes/Level_Arena.unity` | **mapa** | Suelo, Cube, dummy, `Spawn_Player`, `Spawn_Boss` |
+| `Assets/Scenes/Level_Arena.unity` | **mapa** | Suelo, Cube, dummy, spawns, `DamagePad`, `HealGlow` |
 | `Assets/Scenes/BossSandbox.unity` | **jefes** | Vacía al inicio; aquí van los bosses |
 | `Assets/Prefabs/Player/` | **jugador** | `Archangel.prefab`, `PlayerCamera.prefab` |
 | `Assets/Prefabs/Enemies/` | **jefes** | `TargetDummy.prefab` y jefes nuevos |
+| `Assets/Prefabs/Items/` | **mapa** | `DamagePad.prefab` (10 HP/s) y `HealGlow.prefab` (3 cargas de cura, se consume) |
 | `Assets/Prefabs/TestCamera.prefab` | mapa y jefes | Cámara libre para revisar el nivel sin instanciar al jugador |
-| `Assets/Scripts/Player/` | **jugador** | Motor, dodge, input |
+| `Assets/Scripts/Player/` | **jugador** | Motor, dodge, input, muerte |
 | `Assets/Scripts/Camera/` | **jugador** (`ThirdPerson*`) / **compartido** (`TestFlyCamera`) | Órbita del jugador y cámara de preview |
 | `Assets/Scripts/Enemies/` | **jefes** | Scripts de boss (cuando existan) |
 | `Assets/Scripts/Systems/` | coordinado | Loader y `SpawnPoint` |
@@ -92,7 +93,8 @@ Así se conecta el trabajo sin abrir la escena ajena.
 | Dónde nace el jugador | `SpawnPoint` tipo **Player** en `Level_Arena` |
 | Dónde nace el jefe | `SpawnPoint` tipo **Boss** en `Level_Arena`; el prefab vive en `Prefabs/Enemies/` y/o `BossSandbox` |
 | El jugador puede fijar / dañar algo | En el prefab: `LockOnTarget` + `Health` (como `TargetDummy`) |
-| El mapa no programa combate | Solo colliders, meshes, luces de entorno, spawns |
+| El mapa no programa combate | Solo colliders, meshes, luces de entorno, spawns, `DamagePad` / `HealGlow` |
+| Cura / daño de entorno | Prefabs en `Prefabs/Items/`; instancias en `Level_Arena` |
 | Probar el juego entero | `SampleScene` → Play |
 
 Scripts del jugador pueden usar `FindFirstObjectByType<LockOnTarget>()`; no `Find` de objetos que solo existen en otra escena guardada como referencia de Inspector.

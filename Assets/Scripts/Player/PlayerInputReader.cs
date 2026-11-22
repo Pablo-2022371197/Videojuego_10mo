@@ -15,6 +15,7 @@ public sealed class PlayerInputReader : MonoBehaviour
     const string AttackActionName = "Attack";
     const string LockOnActionName = "LockOn";
     const string DodgeActionName = "Dodge";
+    const string HealActionName = "Heal";
 
     [Tooltip("Si está vacío, usa Project Settings > Input System Package > Project-wide Actions.")]
     [SerializeField] InputActionAsset inputActions;
@@ -24,6 +25,7 @@ public sealed class PlayerInputReader : MonoBehaviour
     InputAction _attackAction;
     InputAction _lockOnAction;
     InputAction _dodgeAction;
+    InputAction _healAction;
 
     /// <summary>Dirección WASD / stick (plano XZ).</summary>
     public Vector2 MoveInput { get; private set; }
@@ -39,6 +41,9 @@ public sealed class PlayerInputReader : MonoBehaviour
 
     /// <summary>True solo el frame en que se pulsó Dodge (Shift / B en mando).</summary>
     public bool DodgePressedThisFrame { get; private set; }
+
+    /// <summary>True solo el frame en que se pulsó Heal (R / D-pad arriba).</summary>
+    public bool HealPressedThisFrame { get; private set; }
 
     /// <summary>
     /// Resuelve el asset de acciones y busca Move y Attack en el mapa Player.
@@ -56,6 +61,7 @@ public sealed class PlayerInputReader : MonoBehaviour
         _attackAction = _playerMap.FindAction(AttackActionName, throwIfNotFound: true);
         _lockOnAction = _playerMap.FindAction(LockOnActionName, throwIfNotFound: false);
         _dodgeAction = _playerMap.FindAction(DodgeActionName, throwIfNotFound: false);
+        _healAction = _playerMap.FindAction(HealActionName, throwIfNotFound: false);
     }
 
     /// <summary>
@@ -69,6 +75,7 @@ public sealed class PlayerInputReader : MonoBehaviour
         _attackAction?.Enable();
         _lockOnAction?.Enable();
         _dodgeAction?.Enable();
+        _healAction?.Enable();
     }
 
     /// <summary>
@@ -88,5 +95,6 @@ public sealed class PlayerInputReader : MonoBehaviour
         AttackHeld = mouseHeld || actionHeld;
         LockOnPressedThisFrame = _lockOnAction != null && _lockOnAction.WasPressedThisFrame();
         DodgePressedThisFrame = _dodgeAction != null && _dodgeAction.WasPressedThisFrame();
+        HealPressedThisFrame = _healAction != null && _healAction.WasPressedThisFrame();
     }
 }

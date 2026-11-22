@@ -19,6 +19,9 @@ public sealed class PlayerMotor : MonoBehaviour
     [SerializeField] PlayerLockOn playerLockOn;
     [SerializeField] PlayerAttack playerAttack;
     [SerializeField] PlayerDodge playerDodge;
+    [SerializeField] Health health;
+    [SerializeField] PlayerHitReact playerHitReact;
+    [SerializeField] PlayerHealUse playerHealUse;
 
     /// <summary>
     /// Producto punto con <c>Vector3.up</c> por debajo de esto se considera pared (suelo ~1, pared ~0).
@@ -47,6 +50,12 @@ public sealed class PlayerMotor : MonoBehaviour
             playerAttack = GetComponent<PlayerAttack>();
         if (playerDodge == null)
             playerDodge = GetComponent<PlayerDodge>();
+        if (health == null)
+            health = GetComponent<Health>();
+        if (playerHitReact == null)
+            playerHitReact = GetComponent<PlayerHitReact>();
+        if (playerHealUse == null)
+            playerHealUse = GetComponent<PlayerHealUse>();
 
         // La física no debe girar al personaje: un choque descentrado (p. ej. otra cápsula)
         // genera torque en Y y lo deja dando vueltas. El yaw lo aplica ApplyRotation.
@@ -83,8 +92,32 @@ public sealed class PlayerMotor : MonoBehaviour
     {
         var velocity = _rigidbody.linearVelocity;
 
+        if (health != null && !health.IsAlive)
+        {
+            velocity.x = 0f;
+            velocity.z = 0f;
+            _rigidbody.linearVelocity = velocity;
+            return;
+        }
+
         if (playerDodge != null && playerDodge.IsActive)
             return;
+
+        if (playerHitReact != null && playerHitReact.IsMovementLocked)
+        {
+            velocity.x = 0f;
+            velocity.z = 0f;
+            _rigidbody.linearVelocity = velocity;
+            return;
+        }
+
+        if (playerHealUse != null && playerHealUse.IsMovementLocked)
+        {
+            velocity.x = 0f;
+            velocity.z = 0f;
+            _rigidbody.linearVelocity = velocity;
+            return;
+        }
 
         if (playerAttack != null && playerAttack.IsMovementLocked)
         {
@@ -126,7 +159,16 @@ public sealed class PlayerMotor : MonoBehaviour
     /// </summary>
     void ApplyRotation()
     {
+        if (health != null && !health.IsAlive)
+            return;
+
         if (playerDodge != null && playerDodge.IsActive)
+            return;
+
+        if (playerHitReact != null && playerHitReact.IsRotationLocked)
+            return;
+
+        if (playerHealUse != null && playerHealUse.IsRotationLocked)
             return;
 
         if (playerAttack != null && playerAttack.IsRotationLocked)

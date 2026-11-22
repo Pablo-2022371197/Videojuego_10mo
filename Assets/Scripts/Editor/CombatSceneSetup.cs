@@ -140,11 +140,21 @@ public static class CombatSceneSetup
         fill.color = new Color(0.85f, 0.1f, 0.1f, 1f);
         fill.raycastTarget = false;
 
+        var trailConfig = HealthBarTrailConfig.LoadDefault();
+        var trailColor = trailConfig != null
+            ? trailConfig.TrailColor
+            : new Color(0.92f, 0.92f, 0.95f, 1f);
+        var trailRect = HealthBarTrail.EnsureChild(
+            barRoot.transform,
+            EnemyHealthBarView.GetOrCreateBarSprite(),
+            trailColor);
+
         var view = barRoot.AddComponent<EnemyHealthBarView>();
         var viewSo = new SerializedObject(view);
         viewSo.FindProperty("playerLockOn").objectReferenceValue = lockOn;
         viewSo.FindProperty("targetHealth").objectReferenceValue = health;
         viewSo.FindProperty("fillRect").objectReferenceValue = fillRect;
+        viewSo.FindProperty("trailRect").objectReferenceValue = trailRect;
         viewSo.FindProperty("canvasGroup").objectReferenceValue = group;
         viewSo.ApplyModifiedPropertiesWithoutUndo();
     }

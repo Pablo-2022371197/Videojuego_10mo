@@ -38,7 +38,10 @@ No copies el proyecto por Drive/Discord con `Library/` dentro. Usa este repo.
 | Click izquierdo | Ataque (combo) |
 | Q | Fijar enemigo |
 | Shift (toque) | Esquive |
+| R | Cura (gasta 1 carga, 40 HP) |
 | Shift (mantener) | Sprint (reservado; aún no hay carrera) |
+
+Barra de vida del jugador: esquina inferior izquierda (100 HP) con **contador de cargas** encima. El **brillo verde azulado** da 3 cargas (no cura al tocarlo). **R** gasta una si te falta vida. El **cuadrado rojo** hace 10 de daño por segundo. Al llegar a 0 se reproduce `archangel_die` y el personaje no se mueve.
 
 **Mapa / jefes** (sin Arcángel): **Tools → Scenes → Open Map Workspace** o **Open Boss Workspace** → Play → clic en Game. `TestCamera` vuela con WASD según la mirada, Q/E o Ctrl/Espacio para altura, Shift más rápido.
 

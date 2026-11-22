@@ -40,6 +40,8 @@ public sealed class PlayerAttack : MonoBehaviour
     [SerializeField] Animator animator;
     [SerializeField] PlayerInputReader inputReader;
     [SerializeField] PlayerDodge playerDodge;
+    [SerializeField] Health health;
+    [SerializeField] PlayerHitReact playerHitReact;
 
     const string IdleStateName = "archangel_stand";
 
@@ -81,6 +83,10 @@ public sealed class PlayerAttack : MonoBehaviour
             inputReader = GetComponent<PlayerInputReader>();
         if (playerDodge == null)
             playerDodge = GetComponent<PlayerDodge>();
+        if (health == null)
+            health = GetComponent<Health>();
+        if (playerHitReact == null)
+            playerHitReact = GetComponent<PlayerHitReact>();
 
         if (swordHitbox != null)
             swordHitbox.Configure(combatConfig, transform);
@@ -104,6 +110,18 @@ public sealed class PlayerAttack : MonoBehaviour
     {
         if (animator == null || inputReader == null)
             return;
+
+        if (health != null && !health.IsAlive)
+        {
+            swordHitbox?.SetHitboxActive(false);
+            return;
+        }
+
+        if (playerHitReact != null && playerHitReact.IsMovementLocked)
+        {
+            swordHitbox?.SetHitboxActive(false);
+            return;
+        }
 
         if (playerDodge != null && playerDodge.IsActive)
         {
@@ -230,6 +248,17 @@ public sealed class PlayerAttack : MonoBehaviour
             return false;
 
         return current.normalizedTime >= chainNormalizedTime;
+    }
+
+    /// <summary>
+    /// Corta combo y hitbox sin cambiar el Animator (el hit react pone <c>archangel_hit</c>).
+    /// </summary>
+    public void InterruptForHit()
+    {
+        _comboQueued = false;
+        _comboWindowRemaining = 0f;
+        _attackLockUntil = 0f;
+        swordHitbox?.SetHitboxActive(false);
     }
 
     /// <summary>

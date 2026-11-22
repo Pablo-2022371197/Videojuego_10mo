@@ -13,6 +13,7 @@ public sealed class PlayerLockOn : MonoBehaviour
     [SerializeField] LockOnConfig config;
     [SerializeField] LockOnTarget lockOnTarget;
     [SerializeField] PlayerInputReader inputReader;
+    [SerializeField] Health health;
 
     [Tooltip("Origen para distancia. Si es null, usa este Transform.")]
     [SerializeField] Transform playerPivot;
@@ -50,6 +51,8 @@ public sealed class PlayerLockOn : MonoBehaviour
             inputReader = GetComponent<PlayerInputReader>();
         if (playerPivot == null)
             playerPivot = transform;
+        if (health == null)
+            health = GetComponent<Health>();
     }
 
     /// <summary>
@@ -84,6 +87,13 @@ public sealed class PlayerLockOn : MonoBehaviour
     {
         if (inputReader == null)
             return;
+
+        if (health != null && !health.IsAlive)
+        {
+            if (IsLocked)
+                ReleaseLock();
+            return;
+        }
 
         if (inputReader.LockOnPressedThisFrame)
             ToggleLock();

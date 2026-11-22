@@ -192,6 +192,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4045218261170441655, guid: fd14be389a95f6740bc0088b372bc285, type: 3}
+      propertyPath: dodgeCooldown
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4045218261170441655, guid: fd14be389a95f6740bc0088b372bc285, type: 3}
       propertyPath: cameraTransform
       value: 
       objectReference: {fileID: 253216923}
