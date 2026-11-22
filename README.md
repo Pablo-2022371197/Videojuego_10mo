@@ -1,4 +1,4 @@
-# proyecto_10mo
+# Videojuego - La maldición del Angel
 
 Prototipo en tercera persona (estilo souls-like) para Unity **6.3 LTS** + **URP** + **Input System**.
 
