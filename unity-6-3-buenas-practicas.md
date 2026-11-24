@@ -1,6 +1,6 @@
 ---
 name: unity-6-3-buenas-practicas
-description: Guía de estructura, legibilidad y optimización para proyectos Unity 6.3 LTS (6000.3) con URP, pensada para equipos con gráficos integrados. Úsala al escribir o revisar scripts C#, organizar carpetas y assets, configurar URP o diagnosticar bajo rendimiento. Cada concepto se define antes de aplicarse.
+description: Guía de estructura, legibilidad y optimización para proyectos Unity 6.3 LTS (6000.3) con URP, pensada para equipos con gráficos integrados. Incluye iluminación horneada, Volumes, occlusion/portales, build/carga, animación y audio. No cambiar shaders ni paleta sin que el usuario lo pida. Cada concepto se define antes de aplicarse.
 ---
 
 # Unity 6.3 LTS — Buenas prácticas de estructura, legibilidad y optimización
@@ -8,14 +8,14 @@ description: Guía de estructura, legibilidad y optimización para proyectos Uni
 **Versión objetivo:** Unity 6.3 LTS (6000.3), con soporte LTS hasta diciembre de 2027 [F14].
 **Pipeline de render:** URP (Universal Render Pipeline). No se usa HDRP.
 **Hardware objetivo:** laptop con gráficos integrados (iGPU), sin GPU dedicada.
-**Última verificación de fuentes:** 6 de octubre de 2026. Las referencias `[F#]` apuntan a la sección "Fuentes" al final.
+**Última verificación de fuentes:** 24 de noviembre de 2026. Las referencias `[F#]` apuntan a la sección "Fuentes" al final.
 
 ---
 
 ## 0. Cómo usar este archivo
 
 ### Para quien lo lea (tú)
-Las secciones están ordenadas de lo más rentable a lo menos: primero **medir**, luego **estructura**, luego **código**, **memoria**, **física** y **render**. Cada sección empieza con las definiciones que necesita, para que no tengas que adivinar qué significa cada término.
+Las secciones están ordenadas de lo más rentable a lo menos: primero **medir**, luego **estructura**, luego **código**, **memoria**, **física** y **render**. El look del escenario low-poly depende sobre todo de la **iluminación horneada**, los **Volumes** y una **dirección de arte coherente** (secciones 10.6–10.9), no de más triángulos. Cada sección empieza con las definiciones que necesita, para que no tengas que adivinar qué significa cada término.
 
 ### Para un asistente de IA (Claude, Cursor, etc.)
 Si este archivo se usa como regla o skill, el asistente debe seguir estas instrucciones:
@@ -23,9 +23,10 @@ Si este archivo se usa como regla o skill, el asistente debe seguir estas instru
 1. **Definir antes de aplicar.** Antes de usar un concepto que el usuario no haya mencionado (por ejemplo "SRP Batcher" o "hot path"), explicarlo en una o dos frases.
 2. **No optimizar sin medir.** Si el usuario reporta lentitud, pedir primero una captura del Profiler (sección 2) antes de proponer cambios.
 3. **Un cambio a la vez.** Proponer una sola optimización, medir, comparar y luego seguir.
-4. **Usar APIs de Unity 6.3.** Nunca sugerir las APIs obsoletas de la sección 12.
+4. **Usar APIs de Unity 6.3.** Nunca sugerir las APIs obsoletas de la sección 15.
 5. **Respetar la arquitectura existente.** Si el proyecto ya usa ScriptableObjects para configuración y un lector de Input System, extender ese patrón en lugar de reemplazarlo.
 6. **Declarar incertidumbre.** Si una recomendación depende del hardware (por ejemplo, si Forward+ conviene en una iGPU), decir que hay que medirla y no afirmarla como regla.
+7. **No cambiar shaders, paleta, colores ni materiales del juego** salvo que el usuario lo pida de forma explícita. La sección 10.9 es un checklist de criterios; no es una licencia para retocar el look.
 
 ---
 
@@ -56,10 +57,19 @@ Si este archivo se usa como regla o skill, el asistente debe seguir estas instru
 | **Assembly Definition (.asmdef)** | Archivo que agrupa scripts en un ensamblado independiente. | Compila solo lo que cambió, y obliga a declarar dependencias. |
 | **Profiler** | Herramienta de Unity que registra cuánto tarda cada parte del frame. Es un perfilador por instrumentación basado en marcadores en el código [F11]. | Es tu fuente de verdad. |
 | **Frame Debugger** | Congela un frame y te deja ver cada draw call en orden [F11]. | Sirve para entender por qué hay tantos draw calls. |
-| **Lightmap / luz horneada (baked)** | Iluminación calculada de antemano y guardada en texturas. | Casi gratis en tiempo de ejecución, ideal para escenarios estáticos low-poly. |
+| **Lightmap / luz horneada (baked)** | Iluminación calculada de antemano y guardada en texturas. | Casi gratis en tiempo de ejecución, ideal para escenarios estáticos low-poly. Cómo hornearla: sección 10.6. |
+| **Luz Mixed** | La luz calcula sombras/directo en tiempo real sobre dinámicos e indirecto horneado en estáticos. | El sol del escenario: se ve bien y no enciende diez point lights realtime. |
+| **Light Probe Group** | Esferas que muestrean la luz horneada para que **objetos dinámicos** (jugador, enemigos) no queden planos. | Sin probes, el Arcángel no recibe el GI del escenario. |
+| **Adaptive Probe Volumes (APV)** | Sustituto moderno de los Light Probe Group: un volumen que coloca probes solo. En URP 17 / Unity 6. | Mejor cuando hay muchas salas; en una arena pequeña un Light Probe Group basta. |
+| **Reflection Probe** | Captura el entorno en un cubemap para reflejos (suelo pulido, metal, ojos). | Una por sala, **Baked**, con *Box Projection* en interiores. |
+| **Volume (URP)** | Caja o volumen global que aplica post-procesado (Bloom, Color Grading, Vignette). | No hace nada si la cámara no tiene *Post Processing* activado. Cómo montarlo: sección 10.7. |
 | **LOD** | Level Of Detail: versiones más simples de un modelo que se usan a distancia. | Reduce triángulos; en escenas low-poly suele ser innecesario. |
-| **Occlusion culling** | No dibujar lo que la cámara no puede ver porque otro objeto lo tapa. | Menos trabajo de render. |
-| **Shader / Shader Graph** | Un shader es el programa de la GPU que decide cómo se pinta un material. Shader Graph permite crearlos con nodos, sin escribir HLSL. | Efectos vistosos con control del coste. |
+| **Occlusion culling** | No dibujar lo que la cámara no puede ver porque otro objeto lo tapa. | Menos trabajo de render. Cómo hornearlo y usarlo con pasillos: sección 10.10. |
+| **Occlusion Portal** | Hueco (puerta) que el occlusion culling trata como abierto o cerrado. | Cierra el portal y Unity deja de dibujar la sala de detrás. |
+| **Shader / Shader Graph** | Un shader es el programa de la GPU que decide cómo se pinta un material. Shader Graph permite crearlos con nodos, sin escribir HLSL. | Efectos vistosos con control del coste. No introducir shaders nuevos sin preguntar (10.9). |
+| **IL2CPP** | Backend de scripting que convierte C# a C++ al hacer el build. | Más lento de compilar, suele ir mejor en runtime que Mono. |
+| **Burst / Jobs** | Burst compila un subconjunto de C# a código SIMD. Jobs reparte trabajo en hilos. | Solo para bucles masivos medidos (muchas entidades iguales), no para un souls-like de pocos actores. |
+| **Addressables** | Sistema de carga asíncrona de assets por dirección, con grupos y empaquetado. | Útil cuando el juego ya no cabe en memoria de golpe; este prototipo carga escenas aditivas. |
 
 ---
 
@@ -577,8 +587,8 @@ Reglas propias de este proyecto (no son una lista oficial; confírmalas con el P
 - **MSAA:** empieza en Disabled o 2x. Subirlo cuesta GPU y memoria.
 - **Render Scale:** valores como 0,8–0,9 en el perfil de calidad bajo son una palanca simple si el cuello de botella son los píxeles.
 - **Perfiles de calidad:** crea al menos uno "Low" (el de tu iGPU) y otro "Medium".
-- **Post-procesado:** solo Bloom suave y Color Grading. Evita SSAO, motion blur y reflexiones en espacio de pantalla.
-- **Iluminación:** una luz direccional principal + luz horneada para el resto. Las luces en tiempo real adicionales cuestan.
+- **Post-procesado:** solo Bloom suave y Color Grading / Color Adjustments. Evita SSAO, motion blur y reflexiones en espacio de pantalla. Cómo montar el Volume: sección 10.7.
+- **Iluminación:** una luz direccional principal Mixed + luz horneada para el resto. Las luces en tiempo real adicionales cuestan. Cómo hornear: sección 10.6.
 
 ### 10.3 Reducir draw calls
 
@@ -618,6 +628,178 @@ Un artículo de la comunidad advierte que los shaders HLSL escritos a mano neces
 - Evita bucles, ruido procedural pesado y *pases de pantalla completa* personalizados salvo que midas el coste.
 - **Reutiliza el mismo material** en todos los objetos que compartan estilo.
 
+### 10.6 Iluminación horneada (lo que más se nota en un low-poly)
+
+> **Definición.** *Hornear* (bake) es calcular la luz de objetos que no se mueven **en el editor** y guardarla en texturas (lightmaps) y probes. En runtime Unity solo *lee* esas texturas: casi no cuesta GPU, a diferencia de las luces realtime.
+
+Un escenario low-poly se ve barato si todo es una Directional Light realtime sobre un albedo plano. Se ve creíble cuando hay **sombra suave en las esquinas, color rebotado en las paredes y el personaje se ilumina con el mismo ambiente**. Eso es GI horneada + probes, no más polígonos.
+
+#### Qué pieza hace qué
+
+| Pieza | Para qué | En este proyecto |
+|---|---|---|
+| **Lightmaps** | Suelo, paredes, props **estáticos** | `Level_Arena` (GroundPlatform, cubos, pads) |
+| **Light Probe Group** | Jugador, dummy, pickups **dinámicos** | Arena pequeña: un grupo en el volumen jugable |
+| **Adaptive Probe Volumes** | Interiores con muchas salas, en lugar del grupo manual | URP Asset de PC tiene `Light Probe System = Legacy` (0). No lo cambies hasta que el mapa tenga pasillos/salas de verdad |
+| **Reflection Probes** | Reflejos baratos (suelo, metal, ojos) | Una sonda Baked que cubra la arena; más adelante una por sala |
+
+#### Cómo hornear (paso a paso, Unity 6.3 + URP)
+
+1. **Marca estáticos.** En cada malla que no se mueve (suelo, paredes, decoración): Inspector → *Static* (al menos **Contribute GI** y **Occluder/Occludee Static** si vas a usar occlusion). El jugador, enemigos, pickups y partículas **no** son estáticos.
+2. **Una luz de sol Mixed.** La Directional Light de `SampleScene`: Mode **Mixed** (no Realtime). Intensity y color se quedan; el indirecto se hornea, las sombras del personaje siguen en tiempo real.
+3. **Luces de relleno Baked.** Lámparas, antorchas, tintes de sala: Mode **Baked**, sin sombras realtime. En iGPU, **cero point lights realtime** salvo una que el diseño pida de verdad (y entonces mídala).
+4. **Ventana Lighting.** `Window > Rendering > Lighting`.
+   - *Lightmapper:* Progressive GPU si tu iGPU lo aguanta en editor; si el bake falla o tarda de más, Progressive CPU.
+   - *Lighting Mode:* **Baked Indirect** (el más simple y el que mejor encaja con URP Mixed).
+   - *Directional Mode:* Directional.
+   - *Lightmap Resolution:* empieza en **20–40** texels/unidad en un mapa de 24 m. Subir de 40 rara vez se nota en low-poly y infla memoria.
+   - *Max Lightmap Size:* **1024** en iGPU (2048 solo si mides VRAM de sobra).
+   - *Compress Lightmaps:* activado.
+   - *Ambient Occlusion* del bake: suave (Max Distance baja). Es AO **horneada**, no SSAO de pantalla (esa sí cuesta GPU cada frame).
+5. **Environment.** En la misma ventana, *Environment*: skybox o color ambiente. El color ambiente tiñe los lightmaps; un ambiente gris-frío o cálido según la dirección de arte (10.9). No lo cambies “porque queda más cine” sin preguntar.
+6. **Light Probe Group.** `GameObject > Light > Light Probe Group`. Coloca probes a la altura del pecho (~1,5 m) y cerca del suelo, **dentro** del volumen donde camina el jugador. En huecos (debajo de un techo, junto a una pared de color) hace falta un probe; si no, el personaje se ilumina como si estuviera al sol.
+7. **Reflection Probe.** `GameObject > Light > Reflection Probe`. Type **Baked**, Box Projection **On** si es interior, resolución **128**. El recuadro Gizmo debe envolver la sala. `Generate Lighting` también hornea las probes.
+8. **Generate Lighting.** Botón abajo de la ventana Lighting. El resultado se guarda en una carpeta `NombreDeEscena/` junto a la escena (Lightmap data). **Hay que volver a hornear** cada vez que mueves un estático, cambias un material de albedo o retocas una luz baked.
+9. **Revisa.** En Scene view, modo *Baked Lightmap* / *Baked Indirect*. Si hay manchas: sube un poco la resolución o marca *Generate Lightmap UVs* en el import del mesh (segunda UV). Si el personaje está negro: faltan Light Probes o el Mesh Renderer no tiene *Light Probes = Blend Probes*.
+
+#### Adaptive Probe Volumes (cuándo sí)
+
+En el URP Asset (`PC_RPAsset`): *Lighting > Light Probe System*. Hoy está en **Legacy Light Probes**. Pasa a **Probe Volumes** solo cuando el mapa tenga **varias salas** y colocar grupos a mano sea un infierno. Entonces:
+
+1. URP Asset → Probe Volumes (memoria: el asset ya reserva `Probe Volume Memory Budget = 1024`).
+2. En la escena, un volumen que cubra el interior (`GameObject` de Probe Volume / APV según el menú de 6.3).
+3. Hornea otra vez desde Lighting.
+4. Mide. APV usa más memoria que un grupo de 20 probes; en una arena 24×24 no compensa.
+
+#### Luces que no debes añadir “para que se vea mejor”
+
+- Point / Spot **Realtime** extra: cada una suma trabajo de GPU (sección 10.2).
+- Luces con *Cookies* realtime y sombras de additional lights en el perfil Low.
+- SSAO, Screen Space Reflections: el bake ya da oclusión y rebotes. El Volume del proyecto no debe activarlos.
+
+### 10.7 Volume y post-procesado (cómo se configura)
+
+> **Definición.** Un *Volume* de URP es un componente que aplica un **Profile** (lista de efectos: Bloom, Tonemapping, Color Adjustments…). Puede ser **Global** (toda la cámara) o **local** (un Box Collider: al entrar, el efecto hace blend).
+
+El post-procesado **no se ve** si la cámara no lo pide. En URP: componente *Universal Additional Camera Data* → **Post Processing** activado. En este repo, `PlayerCamera` ya lo tiene; `TestCamera` no (la preview de mapa no necesita Bloom).
+
+#### Cómo montar o editar el Volume de este proyecto
+
+1. En `SampleScene` ya existe **Global Volume** con el profile `Assets/Settings/SampleSceneProfile.asset`. No dupliques un Volume global en `Level_Arena`.
+2. Selecciona el Volume → *Profile* (el asset, no un override anónimo, para que Git lo vea).
+3. *Add Override* solo de lo que uses. Estado actual del profile:
+   - **Bloom** on: Threshold **1**, Intensity **0,25**, Scatter **0,5**. Es el brillo de las partículas additive y de las emisiones. Si subes Intensity por encima de ~0,4 en iGPU, el frame GPU sube y el look se lava.
+   - **Tonemapping** on, modo **ACES** (`mode = 1`). Es la “curva de cine” que comprime highlights. No lo cambies a Neutral sin preguntar: altera toda la paleta.
+   - **Vignette** on, Intensity **0,2**. Viñeta suave; por encima de 0,35 parece filtro de móvil.
+   - **Motion Blur** está en el asset pero **active = 0**. Déjalo apagado: en iGPU cuesta y marea en tercera persona.
+4. Para un tinte **por sala** (más adelante): Volume **local**, Box Collider en la sala, *Is Global* off, *Blend Distance* 1–2 m, Weight 1. Profile aparte (`SalaFuego.asset`) con solo Color Adjustments (Temperature / Tint). El Global sigue llevando Bloom y ACES.
+
+#### Color Grading (el override que falta y sí quieres)
+
+*Add Override > Post-processing > Color Adjustments* (y, si hace falta, White Balance):
+
+| Campo | Para qué | Punto de partida (no copiar a ciegas) |
+|---|---|---|
+| Post Exposure | Brillo global en EV | 0 |
+| Contrast | Separar sombras/luces | 0 a +15 |
+| Saturation | Intensidad de color | −5 a +10; el teal de cura ya es saturado |
+| Color Filter | Tinte de toda la imagen | Blanco; un filtro fuerte pisa la dirección de arte |
+
+Cualquier cambio aquí **cambia el color del juego**. Pregunta antes (regla 7 de la sección 0 y 10.9).
+
+#### Efectos que no entran en el presupuesto iGPU
+
+SSAO, Depth of Field agresivo, Motion Blur, Screen Space Reflections, Lens Distortion fuerte, Film Grain a pantalla completa, varios Volumes locales anidados. Si el Profiler GPU (en build) muestra el pase de post-process por encima de ~1,5 ms, recorta: primero Motion Blur/DoF, luego Bloom iterations / *High Quality Filtering*.
+
+### 10.8 Partículas y VFX (baratas)
+
+> **Definición.** Un *Particle System* simula muchos sprites o mallas pequeñas. El coste es CPU (simular) + GPU (overdraw: pintar el mismo píxel varias veces). En iGPU el overdraw duele más que el número de triángulos.
+
+Este repo ya tiene `Assets/Scripts/VFX/SoftParticleFactory.cs`: billboards con textura radial, additive para brillo/cura/chispas y alpha para sangre/polvo/rocas. **No instales VFX Graph** para feedback de gameplay de este tamaño; el Particle System built-in basta y el paquete no está en el `manifest.json`.
+
+#### Presupuestos (este proyecto)
+
+| Efecto | Recuento de burst | Blend |
+|---|---|---|
+| Cura | ~28 | Additive |
+| Pickup | ~20 | Additive |
+| Sangre | ~12 | Alpha |
+| Pared (chispas + polvo + rocas) | ~8 + ~8 + ~4 | Additive / Alpha |
+| Dodge | ~10 | Alpha |
+
+`maxParticles` del sistema no debe ir muy por encima de esos números. Luces por partícula (**Lights module**): **no**. Collision module: **no**, salvo un efecto que lo justifique y se mida.
+
+#### Reglas
+1. **Billboard + textura suave**, no mallas esféricas (las esferas multiplican draw calls y overdraw).
+2. **World space** y sistemas en un host que **no se destruye** con el pickup (como hace ya la factory).
+3. **Tiempo escalado:** al pausar (`timeScale = 0`) se congelan con el mundo. Correcto.
+4. *Soft Particles* del QualitySettings pide depth texture; el URP PC ya tiene `Require Depth Texture`. Aun así, en iGPU déjalo off hasta que el overdraw de bordes se vea mal.
+5. Pooling: la factory reutiliza sistemas por nombre. No hagas `Instantiate` de un prefab de partículas en cada golpe.
+6. El Bloom del Volume (10.7) es el que hace “glow” del additive. No subas el emission del material a 10 para compensar un Bloom apagado.
+
+### 10.9 Dirección de arte (criterios; no se aplica sola)
+
+Ninguna guía de URP sustituye una paleta. Un low-poly se ve bien cuando **pocos colores**, **materiales de la misma familia** y **la luz horneada** hacen el trabajo. Se ve mal cuando cada prop tiene un material distinto, un unlit chillón y un Lit PBR a la vez.
+
+**Regla para asistentes y para el equipo:** no cambies shaders, paleta, `_BaseColor`, texturas de albedo ni el Tonemapping sin que el dueño del look lo pida. Esta sección es un checklist para **revisar** y **preguntar**, no para “mejorar” el juego por iniciativa propia.
+
+#### Checklist de coherencia
+
+- [ ] **Paleta corta.** 4–6 colores de escenario + 1 acento de gameplay (hoy el acento de cura/orbe es el teal `0.18, 0.91, 0.765`). No añadas un segundo acento (naranja neón, púrpura magia) sin decidirlo.
+- [ ] **Un modelo de sombreado por capa.** Escenario: Lit o Baked Lit con lightmaps. Personajes: Lit. Feedback de VFX: Unlit additive/alpha. Props de debug (`DamagePad`) pueden ser Unlit, pero no los copies como estilo final del mapa.
+- [ ] **Menos materiales.** Varios props comparten el mismo material y cambian por lightmap, no por un `.mat` nuevo.
+- [ ] **Albedo mate, no “PBR de catálogo”.** Metallic alto en un cubo low-poly se ve a plástico. Roughness alta en piedra/suelo. El Character ya usa Lit + emission; no le copies ese emission al suelo.
+- [ ] **Texel density parecida.** Un muro a 512 px y un cubo a 4K se pelean. 256–1024 px (10.4).
+- [ ] **La luz tiñe, el material no grita.** Si quieres una sala cálida, hornea una luz baked naranja (10.6) o un Volume local de White Balance (10.7) — y **pregunta** antes de tocar el albedo verde del suelo.
+- [ ] **Referencia fija.** Una captura o un moodboard en `docs/` (cuando exista) manda más que “que parezca Dark Souls”.
+
+Estado actual (para no “corregirlo” sin pedirlo): personaje `Archangel_Light_body` (URP Lit, normal + emission); props de combate Unlit de runtime; Volume global ACES + Bloom suave + Vignette.
+
+### 10.10 Occlusion culling, portales y salas
+
+> **Definición.** *Frustum culling* (gratis, siempre activo): no dibuja lo que está fuera del cono de la cámara. *Occlusion culling*: no dibuja lo que está **dentro** del cono pero **detrás de un muro**. Un *portal* es el hueco de la puerta: si está cerrado, la sala de detrás no existe para el render.
+
+El glosario no basta: en un souls-like de **pasillo → sala** esto es el truco barato. Unity **no** lo activa solo; hay que hornearlo, y la cámara tiene que tener *Occlusion Culling* on (las cámaras lo traen on por defecto).
+
+#### Cómo hornear occlusion (Unity 6.3)
+
+1. Estáticos con **Occluder Static** (muros que tapan) y **Occludee Static** (props que se pueden ocultar). El jugador no.
+2. `Window > Rendering > Occlusion Culling`.
+3. Pestaña *Bake*: *Smallest Occluder* ~1 m en un dungeon de pasillos (más bajo = más preciso y bake más lento). *Smallest Hole* un poco menor que el ancho de puerta.
+4. **Bake.** Genera un asset de datos referenciado por la escena (`m_OcclusionCullingData` hoy es `{fileID: 0}` en `Level_Arena`: **no hay bake**).
+5. Pestaña *Visualization* en Play: mueve la cámara; lo azul/oculto no se dibuja. Si se oculta de más, sube *Smallest Hole* o revisa que un prop no esté marcado solo como occluder.
+
+El bake de occlusion **no se comparte entre escenas aditivas** de forma mágica: hornea en la escena que **posee la geometría** (`Level_Arena`). Las otras escenas no necesitan un bake vacío.
+
+#### Portales (la puerta del pasillo)
+
+1. En el hueco de la puerta: `GameObject` con componente **Occlusion Portal**, del tamaño del vano. Ese objeto **no** se marca Occluder/Occludee Static [F25].
+2. `open = true` cuando la puerta está abierta (o no hay puerta). Unity trata el hueco como transparente al occlusion.
+3. Cuando cierres la puerta en gameplay: `portal.open = false`. La sala de detrás deja de renderizarse **aunque siga activa en jerarquía**, si los muros la tapan.
+4. Anima la puerta **después** de poner el portal; el portal no es la malla, es el volumen del hueco.
+
+#### Activar y desactivar salas (además del occlusion)
+
+El occlusion evita **dibujar**. Los scripts, animators y luces de una sala inactiva **siguen costando** si el GameObject está activo. Para un mapa con varias salas:
+
+| Técnica | Cuándo | Cómo |
+|---|---|---|
+| **`SetActive(false)` en la raíz de la sala** | La sala no se ve ni se oye (otro piso, otra ala) | Un trigger en el umbral activa la sala destino y, un segundo después, desactiva la anterior. No `Destroy`. |
+| **Escena aditiva** | La sala es un nivel entero (arena de jefe) | `SceneManager.LoadSceneAsync(..., Additive)` / `UnloadSceneAsync`. Este repo ya carga `PlayerSandbox` + `Level_Arena` + `BossSandbox` al boot (`AdditiveSceneLoader`). Cuando el mapa crezca: **no** dejes las tres cargadas si el jugador nunca está en el boss; carga `BossSandbox` al cruzar el umbral. |
+| **Solo occlusion** | Salas contiguas, siempre “en juego” (enemigos aguantan) | No desactives; el portal y el bake recortan el render. |
+
+Patrón recomendado para **pasillo + sala** de este juego:
+
+```text
+1. Geometría de ambas salas en Level_Arena, estáticos + occlusion bake + portal en la puerta.
+2. Enemigos / VFX / audio de la sala lejana bajo un root Room_X.
+3. Trigger en el pasillo: Room_X.SetActive(true) al acercarte; false al alejarte
+   (margen de 1 sala de distancia para que no pops).
+4. Si Room_X es la arena de jefe: en lugar de SetActive, Load/Unload BossSandbox.
+```
+
+No desactives `Level_Arena` entero: ahí viven suelo, spawns y colliders. No uses `FindObjectOfType` para cablear salas; un `SpawnPoint` / root serializado (como el loader actual).
+
 ---
 
 ## 11. Presupuesto de frame y planificación
@@ -630,17 +812,121 @@ Tu límite a 60 FPS son 16,67 ms por frame, repartidos entre scripts, física, r
 | Física | ¿Cuánto tarda el paso de física? ¿Cuántos Rigidbody activos? | Profiler → Physics |
 | Render CPU | ¿Cuántos draw calls y batches? | Profiler → Rendering / Frame Debugger |
 | Render GPU | ¿Qué pases tardan más (sombras, post-procesado)? | Profiler → GPU Usage (en build) |
+| Animación | ¿Cuántos Animator se evalúan off-screen? | Profiler → CPU Usage → Animators |
+| Audio | ¿Voces concurrentes, DSP, clips en Decompress On Load? | Profiler → Audio |
+| UI | ¿Rebuilds de Canvas por frame? | Profiler → CPU Usage → Canvas.BuildBatch |
 | Memoria / GC | ¿Hay picos de `GC.Alloc` por frame? | Profiler → Memory / CPU Usage |
 
 ### Orden de diagnóstico ante un frame lento
 1. ¿Es **CPU** o **GPU**? (módulo Highlights o comparar tiempos de CPU y GPU)
-2. Si es CPU: ¿scripts, física, preparación de render o GC?
-3. Si es GPU: ¿sombras, post-procesado, resolución o materiales?
+2. Si es CPU: ¿scripts, física, preparación de render, animación, UI o GC?
+3. Si es GPU: ¿sombras, post-procesado, resolución, overdraw de partículas o materiales?
 4. Cambia una cosa. Mide. Compara.
 
 ---
 
-## 12. APIs obsoletas y equivalentes en Unity 6.3
+## 12. Animación
+
+> **Definición.** El *Animator* evalúa un grafo de estados (clips, transiciones, layers, blend trees) **cada frame** en los objetos activos. Un clip es un asset; el coste es muestrear huesos y, si hay *Skinned Mesh*, deformar la malla.
+
+Este juego es un souls-like con **pocos** personajes en pantalla (Arcángel + dummy + un jefe). El Animator no es el enemigo; lo es tener layers de más, *Animate Physics* en todo o skinned meshes que se actualizan aunque no se vean.
+
+### Reglas
+1. **Culling Mode** del Animator: `Cull Update Transforms` o `Cull Completely` en NPCs que no se oyen fuera de cámara. El jugador: `Always Animate` (la cámara le sigue; si culls, el idle se congela al mirar atrás).
+2. **Update Mode:** `Normal` (Update). `Animate Physics` solo si el root motion debe ir con el FixedUpdate del Rigidbody. El dodge/motor de este repo **no** usa root motion; no lo actives “por si acaso”.
+3. **Layers:** cada layer extra evalúa el grafo otra vez. Máscara de avatar (brazos vs piernas) solo si hay un upper-body overlay real. Un layer de “respiración” permanente en el dummy es coste regalado.
+4. **Skinned Mesh Renderer → Update When Offscreen:** off en enemigos. On solo si su sombra o un efecto debe seguir aunque no se vea (casi nunca en iGPU).
+5. **CrossFade** (~0,15 s) como ya hace el proyecto, no transiciones con *Has Exit Time* de 1 s que impiden cancelar.
+6. No muestrees `Animator.GetCurrentAnimatorStateInfo` en *todos* los NPC cada frame si con un evento de clip basta.
+7. Clips: *Resample Curves* y quitar *Root Transform Position (XZ)* si el movimiento lo lleva el Rigidbody (este repo). Menos curvas = menos CPU.
+
+No migres a Animation Graph / Playable Graph ni a DOTS animation sin un cuello de botella medido. El Animator Controller actual (`Archangel_Preview`) es el adecuado.
+
+---
+
+## 13. Audio
+
+> **Definición.** Un *AudioClip* es el asset. Un *AudioSource* lo reproduce. El *Audio Mixer* agrupa volúmenes (Master, SFX, Música). El motor de audio mezcla **voces** concurrentes en CPU; cada clip también ocupa RAM según cómo se cargue.
+
+`Assets/Audio/` está vacío. Cuando entren pasos, golpes y música, estas reglas evitan que el audio se coma el presupuesto de CPU/RAM que ya usa el render.
+
+### Carga del clip (Importer)
+
+| Load Type | RAM | CPU al reproducir | Úsalo para |
+|---|---|---|---|
+| **Decompress On Load** | Alta (PCM en RAM) | Baja | SFX cortos que se disparan mucho (golpe, dodge, UI) |
+| **Compressed In Memory** | Media | Más CPU al decodificar | SFX medianos poco frecuentes |
+| **Streaming** | Baja | I/O + decode | Música y ambients largos |
+
+Compresión **Vorbis** en música; **ADPCM** o Vorbis de calidad baja en SFX de impacto. *Preload Audio Data* on en SFX de combate (no quieres un hitch al primer golpe).
+
+### Voces y 3D
+- *Priority* y un tope de voces en `Project Settings > Audio` (incluso 32 es mucho para este juego).
+- Pasos y ambiente: **Spatial Blend = 1**, *Max Distance* corta (12–20 m), curva logarítmica. Fuera de rango, no suenan: no hace falta desactivar el source a mano.
+- Un OneShot (`PlayOneShot`) por impacto de espada está bien; **no** clones un AudioSource por chispa de partícula.
+- Música: un solo source, Streaming, no 3D.
+
+### Mixer
+Grupos Master → SFX / Música / UI. El slider de volumen (cuando exista) escribe en un exposed parameter, no en `AudioListener.volume` suelto. No pongas efectos de mixer (reverb, EQ) en **cada** source; un *Sfx Reverb* global basta, y en iGPU/CPU déjalo off hasta que el diseño lo pida.
+
+---
+
+## 14. Build, carga y UI
+
+### 14.1 IL2CPP, Mono y stripping
+
+> **Definición.** *Mono* interpreta/JITea C#; el editor y los builds de desarrollo rápidos lo usan. *IL2CPP* traduce C# a C++ en el build: tarda más en compilar y suele ejecutar mejor, con un stripping de código que puede romper reflexión.
+
+- **Editor y prototipo:** Mono.
+- **Build de prueba de rendimiento y el build que enseñas:** **IL2CPP** + `Player Settings > Other Settings > Managed Stripping Level` Medium. Si algo “desaparece” (JSON, SerializeField raro), baja a Low o añade `link.xml`.
+- API Compatibility: `.NET Standard 2.1` / el default de 6.3. No subas a APIs experimentales.
+- *Script Debugging* off en el build de perfilado.
+
+### 14.2 Burst y Jobs
+
+> **Definición.** El *Job System* parte un trabajo en hilos. *Burst* compila ese job a código vectorizado. Solo opera sobre structs blittable (`float`, `int`, `NativeArray`), no sobre `MonoBehaviour`.
+
+En un souls-like con un jugador y un jefe **no** reescribas el motor ni el lock-on en Jobs. Úsalos si un día hay cientos de proyectiles o un grid de queries. Añadir `com.unity.burst` “por si acaso” no baja el frame time del Animator.
+
+Regla: un Job solo después de que el Profiler muestre un bucle tuyo en >1 ms. Entonces un único sistema, medir, y si no gana, revertir.
+
+### 14.3 Addressables y escenas aditivas
+
+Este prototipo **no necesita Addressables**. Las tres escenas caben en memoria y `AdditiveSceneLoader` ya hace:
+
+```text
+SampleScene (luz, Volume, loader)
+  + PlayerSandbox  (Arcángel + cámara)
+  + Level_Arena    (suelo, props, spawns)
+  + BossSandbox    (vacía / jefe)
+```
+
+Eso **es** carga aditiva (`LoadSceneMode.Additive`). Cómo usarla bien:
+
+1. **No recargues SampleScene** para “resetear” al jugador; mueve al spawn (`SpawnPoint`).
+2. **LoadSceneAsync** cuando el contenido sea opcional (jefe). El loader actual carga las tres en `Start` de forma síncrona: correcto mientras BossSandbox esté vacío. Cuando el jefe pese, cambia esa escena a async y un umbral.
+3. **UnloadSceneAsync** la escena que no se usa. No descargues `Level_Arena` si el suelo es compartido.
+4. **Una escena activa** (`SetActiveScene`) para que los `Instantiate` caigan donde toca. El loader ya pone `PlayerSandbox` activa.
+5. Addressables entra cuando haya **variantes** (skins, otro capítulo) o un tamaño de build que no quieras meter en el player data. Hasta entonces, `Resources.Load` tampoco: los prefabs ya están referenciados en escenas.
+
+### 14.4 UI (Canvas): lo que realmente cuesta
+
+> **Definición.** Un *Canvas* agrupa UI. Cuando **cualquier** Graphic hijo se marca dirty (un `Text.text`, un fill de vida), Unity puede **reconstruir el batch de todo el canvas**. Por eso un HP bar que late cada frame no debe vivir en el mismo canvas que un fondo estático enorme.
+
+Este repo ya va bien encaminado: HUD de combate (`LockOnCanvas`) y menú de pausa (`PauseCanvas`, sort order 100) son canvas distintos.
+
+Reglas:
+1. **Un canvas por frecuencia de cambio.** HUD (vida, cargas) ≠ menú de pausa ≠ posibles números flotantes de daño.
+2. **`raycastTarget = false`** en imágenes que no se clican (el HUD ya lo hace). El menú sí necesita raycast + `GraphicRaycaster` + EventSystem.
+3. **No anides Layout Groups** en el HUD que se actualiza cada frame. El pause menu puede usar VerticalLayoutGroup: se abre una vez.
+4. `CanvasScaler` *Scale With Screen Size* (el de pausa ya usa 1920×1080). Un scaler por canvas, no por botón.
+5. World Space canvas para barras sobre enemigos: una sola, no un canvas por dummy. La barra de enemigo actual es overlay; está bien.
+6. Evita `RegisterDirtyLayout` / cambiar `sizeDelta` en `Update` si el valor no cambió. La barra de vida ya debería escribir solo cuando `Health` dispara evento (comprueba que no asigna `text` idéntico cada frame).
+7. Font: una atlas/fuente builtin (`LegacyRuntime`) para prototipo. TMP cuando haya textos de verdad; entonces un solo *Font Asset*.
+
+---
+
+## 15. APIs obsoletas y equivalentes en Unity 6.3
 
 | No uses | Usa | Notas |
 |---|---|---|
@@ -657,7 +943,7 @@ Tu límite a 60 FPS son 16,67 ms por frame, repartidos entre scripts, física, r
 
 ---
 
-## 13. Checklists
+## 16. Checklists
 
 ### Antes de hacer commit de un script
 - [ ] ¿Tiene una sola responsabilidad?
@@ -667,7 +953,7 @@ Tu límite a 60 FPS son 16,67 ms por frame, repartidos entre scripts, física, r
 - [ ] ¿Suscribí eventos en `OnEnable` y los desuscribí en `OnDisable`?
 - [ ] ¿Las operaciones `async` usan `destroyCancellationToken`?
 - [ ] ¿Quité los `Debug.Log` de rutas calientes?
-- [ ] ¿Usé APIs actuales (sección 12)?
+- [ ] ¿Usé APIs actuales (sección 15)?
 - [ ] ¿Los números mágicos viven en constantes o en un ScriptableObject?
 
 ### Antes de añadir una mecánica con física
@@ -684,16 +970,33 @@ Tu límite a 60 FPS son 16,67 ms por frame, repartidos entre scripts, física, r
 - [ ] ¿Comparé con la medición anterior (baseline)?
 - [ ] ¿Revisé GC Alloc por frame, draw calls y tiempo de sombras?
 - [ ] ¿El perfil de calidad "Low" está configurado y probado?
+- [ ] ¿Backend IL2CPP en el build que vas a perfilar (sección 14.1)?
+
+### Antes de dar por “visto” un escenario
+- [ ] ¿Estáticos con Contribute GI y un bake de Lighting reciente (10.6)?
+- [ ] ¿Light Probes donde camina el jugador (o APV si ya hay muchas salas)?
+- [ ] ¿Al menos un Reflection Probe Baked que cubra el interior?
+- [ ] ¿La cámara de juego tiene Post Processing y el Volume global es el de `SampleSceneProfile` (10.7)?
+- [ ] ¿Motion Blur / SSAO siguen off?
+- [ ] ¿Occlusion bake en `Level_Arena` si ya hay pasillos, y portal en la puerta (10.10)?
+- [ ] ¿No toqué albedo, shaders ni Tonemapping “para que quede mejor” sin preguntar (10.9)?
+
+### Antes de añadir audio o una animación extra
+- [ ] ¿Load Type del clip correcto (SFX corto = Decompress On Load; música = Streaming)?
+- [ ] ¿Tope de voces y Max Distance en 3D?
+- [ ] ¿Animator culling en NPCs y Update When Offscreen off (sección 12)?
 
 ---
 
-## 14. Límites de este documento
+## 17. Límites de este documento
 
-- Los valores numéricos de ejemplo (0,8–0,9 de Render Scale, 2x de MSAA, 256–1024 px de textura, 10 consultas por segundo) son **puntos de partida**, no resultados verificados en tu hardware.
+- Los valores numéricos de ejemplo (0,8–0,9 de Render Scale, 2x de MSAA, 256–1024 px de textura, 10 consultas por segundo, Bloom 0,25, lightmap 20–40 texels/u) son **puntos de partida**, no resultados verificados en tu hardware.
 - La documentación oficial de URP orientada a bajo rendimiento habla de **plataformas móviles de gama baja**; se usa aquí por analogía con una iGPU.
 - No se verificó cómo rinde Forward+ en gráficos integrados concretos. Por eso el Resident Drawer se presenta como "mide y decide".
+- Adaptive Probe Volumes vs Light Probe Group: el URP Asset de PC de este repo sigue en Legacy Light Probes. La sección 10.6 no te pide activar APV en la arena actual.
 - Algunas fuentes son **de la comunidad** (marcadas) y no de Unity. Ante duda, prevalece la documentación oficial de Unity 6.3 (`docs.unity3d.com/6000.3`).
 - Las versiones 6.4 y posteriores existen en la documentación; este archivo **solo garantiza** lo que aplica a 6.3 LTS.
+- La dirección de arte (10.9) no autoriza a un asistente a retocar materiales o el Volume.
 
 ---
 
@@ -719,6 +1022,23 @@ Documentación oficial de Unity:
 - [F13] Input System, Actions: https://docs.unity3d.com/Packages/com.unity.inputsystem@1.4/manual/Actions.html
 - [F13b] Input System, PlayerInput: https://docs.unity3d.com/Packages/com.unity.inputsystem@1.7/manual/PlayerInput.html
 - [F14] Versiones y soporte de Unity 6: https://unity.com/unity-6-release
+- [F17] Lightmapping y Progressive Lightmapper (6.3): https://docs.unity3d.com/6000.3/Documentation/Manual/Lightmappers.html
+- [F18] Mixed lighting: https://docs.unity3d.com/6000.3/Documentation/Manual/LightMode-Mixed.html
+- [F19] Light Probes: https://docs.unity3d.com/6000.3/Documentation/Manual/LightProbes.html
+- [F20] Probe Volumes / APV en URP: https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.3/manual/probevolumes-concept.html
+- [F21] Reflection Probes: https://docs.unity3d.com/6000.3/Documentation/Manual/class-ReflectionProbe.html
+- [F22] Set up a Volume (URP, 6.3): https://docs.unity3d.com/6000.3/Documentation/Manual/urp/set-up-a-volume.html
+- [F23] Add post-processing in URP (6.3): https://docs.unity3d.com/6000.3/Documentation/Manual/urp/add-post-processing.html
+- [F24] Occlusion culling: https://docs.unity3d.com/6000.3/Documentation/Manual/occlusion-culling.html
+- [F25] Occlusion portal: https://docs.unity3d.com/6000.3/Documentation/Manual/class-OcclusionPortal.html
+- [F26] Additive scene loading: https://docs.unity3d.com/6000.3/Documentation/Manual/loading-additive-scenes.html
+- [F27] IL2CPP: https://docs.unity3d.com/6000.3/Documentation/Manual/IL2CPP.html
+- [F28] Job System: https://docs.unity3d.com/6000.3/Documentation/Manual/job-system.html
+- [F29] Burst: https://docs.unity3d.com/Packages/com.unity.burst@1.8/manual/index.html
+- [F30] Addressables: https://docs.unity3d.com/Packages/com.unity.addressables@2.2/manual/index.html
+- [F31] Optimización de UI (Canvas): https://unity.com/how-to/unity-ui-optimization-tips
+- [F32] Animator culling: https://docs.unity3d.com/6000.3/Documentation/Manual/class-Animator.html
+- [F33] Audio clip importer (load type): https://docs.unity3d.com/6000.3/Documentation/Manual/class-AudioClip.html
 
 Fuentes de la comunidad (útiles, pero no oficiales):
 - [F9-comunidad] Optimización de `Update` y cacheo: https://smithery.ai/skills/neversight/unity-performance
