@@ -39,6 +39,9 @@ public sealed class CameraInputReader : MonoBehaviour
     /// </summary>
     void OnEnable()
     {
+        if (GamePause.IsPaused)
+            return;
+
         _lookAction?.Enable();
     }
 
@@ -55,6 +58,12 @@ public sealed class CameraInputReader : MonoBehaviour
     /// </summary>
     void Update()
     {
+        if (GamePause.IsPaused)
+        {
+            LookInput = Vector2.zero;
+            return;
+        }
+
         LookInput = _lookAction != null ? _lookAction.ReadValue<Vector2>() : Vector2.zero;
     }
 }

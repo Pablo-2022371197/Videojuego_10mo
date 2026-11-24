@@ -10,8 +10,6 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerInputReader))]
 public sealed class PlayerHealUse : MonoBehaviour
 {
-    static readonly Color ParticleColor = new Color(0.18f, 0.91f, 0.765f, 1f);
-
     [SerializeField, Min(1)] int healAmount = 40;
     [SerializeField, Min(0.05f)] float lockDuration = 0.5f;
 
@@ -24,7 +22,6 @@ public sealed class PlayerHealUse : MonoBehaviour
 
     int _charges;
     float _lockRemaining;
-    ParticleSystem _particles;
 
     /// <summary>Cargas disponibles para R.</summary>
     public int Charges => _charges;
@@ -39,7 +36,7 @@ public sealed class PlayerHealUse : MonoBehaviour
     public event Action ChargesChanged;
 
     /// <summary>
-    /// Cachea referencias y crea el sistema de partículas.
+    /// Cachea referencias del mismo GameObject.
     /// </summary>
     void Awake()
     {
@@ -55,8 +52,6 @@ public sealed class PlayerHealUse : MonoBehaviour
             playerHitReact = GetComponent<PlayerHitReact>();
         if (body == null)
             body = GetComponent<Rigidbody>();
-
-        _particles = CreateHealParticles();
     }
 
     /// <summary>
@@ -125,87 +120,14 @@ public sealed class PlayerHealUse : MonoBehaviour
             body.linearVelocity = velocity;
         }
 
-        PlayParticles();
+        PlayHealParticles();
     }
 
-    void PlayParticles()
+    /// <summary>
+    /// Burst teal a la altura del pecho.
+    /// </summary>
+    void PlayHealParticles()
     {
-        if (_particles == null)
-            _particles = CreateHealParticles();
-        if (_particles == null)
-            return;
-
-        _particles.Clear(true);
-        _particles.Play(true);
-        _particles.Emit(28);
-    }
-
-    ParticleSystem CreateHealParticles()
-    {
-        var go = new GameObject("HealParticles");
-        go.transform.SetParent(transform, false);
-
-        var lossy = transform.lossyScale;
-        var invX = Mathf.Abs(lossy.x) > 0.0001f ? 1f / lossy.x : 1f;
-        var invY = Mathf.Abs(lossy.y) > 0.0001f ? 1f / lossy.y : 1f;
-        var invZ = Mathf.Abs(lossy.z) > 0.0001f ? 1f / lossy.z : 1f;
-        go.transform.localScale = new Vector3(invX, invY, invZ);
-        go.transform.localPosition = new Vector3(0f, 1f * invY, 0f);
-
-        var particles = go.AddComponent<ParticleSystem>();
-        var main = particles.main;
-        main.duration = lockDuration;
-        main.loop = false;
-        main.playOnAwake = false;
-        main.startLifetime = 0.55f;
-        main.startSpeed = 1.6f;
-        main.startSize = 0.22f;
-        main.startColor = ParticleColor;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-        main.maxParticles = 64;
-        main.gravityModifier = -0.35f;
-
-        var emission = particles.emission;
-        emission.enabled = true;
-        emission.rateOverTime = 0f;
-
-        var shape = particles.shape;
-        shape.enabled = true;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.4f;
-
-        var colorOverLifetime = particles.colorOverLifetime;
-        colorOverLifetime.enabled = true;
-        var gradient = new Gradient();
-        gradient.SetKeys(
-            new[]
-            {
-                new GradientColorKey(ParticleColor, 0f),
-                new GradientColorKey(ParticleColor, 1f),
-            },
-            new[]
-            {
-                new GradientAlphaKey(1f, 0f),
-                new GradientAlphaKey(0f, 1f),
-            });
-        colorOverLifetime.color = gradient;
-
-        var renderer = go.GetComponent<ParticleSystemRenderer>();
-        renderer.renderMode = ParticleSystemRenderMode.Mesh;
-        renderer.mesh = GetSphereMesh();
-        renderer.sharedMaterial = RuntimeUnlit.Create(ParticleColor, transparent: true);
-
-        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        return particles;
-    }
-
-    static Mesh GetSphereMesh()
-    {
-        var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        sphere.SetActive(false);
-        var mesh = sphere.GetComponent<MeshFilter>().sharedMesh;
-        UnityEngine.Object.Destroy(sphere);
-        return mesh;
+        SoftParticleFactory.PlayHealUse(transform.position + Vector3.up);
     }
 }

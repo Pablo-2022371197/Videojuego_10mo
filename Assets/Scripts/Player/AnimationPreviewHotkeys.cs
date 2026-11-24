@@ -74,6 +74,9 @@ public class AnimationPreviewHotkeys : MonoBehaviour
         if (health != null && !health.IsAlive)
             return;
 
+        if (GamePause.IsPaused)
+            return;
+
         HandleHotkeys();
         ReturnToIdleIfClipFinished();
     }

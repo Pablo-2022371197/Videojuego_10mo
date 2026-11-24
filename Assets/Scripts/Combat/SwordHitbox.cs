@@ -13,6 +13,7 @@ public sealed class SwordHitbox : MonoBehaviour
     CapsuleCollider _collider;
     int _swingId;
     bool _hasHitThisSwing;
+    bool _hasPlayedWallVfxThisSwing;
 
     /// <summary>
     /// Cachea el collider y lo deja apagado.
@@ -48,6 +49,7 @@ public sealed class SwordHitbox : MonoBehaviour
     {
         _swingId = swingId;
         _hasHitThisSwing = false;
+        _hasPlayedWallVfxThisSwing = false;
     }
 
     /// <summary>
@@ -76,18 +78,84 @@ public sealed class SwordHitbox : MonoBehaviour
     /// </summary>
     void OnTriggerStay(Collider other) => TryHitCollider(other);
 
+    /// <summary>
+    /// Enemigo vivo: daño y sangre. Collider sólido de pared: debris. Ignora el propio jugador.
+    /// </summary>
     void TryHitCollider(Collider other)
     {
-        if (_collider == null || !_collider.enabled || _hasHitThisSwing || !IsEnemyCollider(other))
+        if (_collider == null || !_collider.enabled || other == null || !IsEnemyCollider(other))
             return;
 
         var health = other.GetComponentInParent<Health>();
-        if (health == null || !health.IsAlive)
+        if (health != null && health.IsAlive)
+        {
+            TryHitEnemy(other, health);
+            return;
+        }
+
+        TryHitWall(other);
+    }
+
+    /// <summary>
+    /// Daño y sangre una vez por swing. No usa el VFX de pared.
+    /// </summary>
+    void TryHitEnemy(Collider other, Health health)
+    {
+        if (_hasHitThisSwing)
             return;
 
         var damage = config != null ? config.Damage : 18;
         health.TakeDamage(damage);
         _hasHitThisSwing = true;
+
+        var point = other.ClosestPoint(transform.position);
+        var away = point - other.bounds.center;
+        if (away.sqrMagnitude < 0.0001f)
+            away = transform.forward;
+        SoftParticleFactory.PlayBlood(point, away);
+    }
+
+    /// <summary>
+    /// Chispas, polvo y rocas en el primer collider sólido de pared por swing.
+    /// </summary>
+    void TryHitWall(Collider other)
+    {
+        if (_hasPlayedWallVfxThisSwing || other.isTrigger)
+            return;
+
+        if (!TryResolveWallContact(other, out var point, out var normal))
+            return;
+
+        if (normal.y > 0.7f)
+            return;
+
+        SoftParticleFactory.PlayWallImpact(point, normal);
+        _hasPlayedWallVfxThisSwing = true;
+    }
+
+    /// <summary>
+    /// Punto y normal de impacto contra un collider sólido, desde la hoja.
+    /// </summary>
+    bool TryResolveWallContact(Collider other, out Vector3 point, out Vector3 normal)
+    {
+        var origin = transform.position;
+        var closest = other.ClosestPoint(origin);
+        var toWall = closest - origin;
+        if (toWall.sqrMagnitude < 0.0001f)
+            toWall = other.bounds.center - origin;
+
+        var direction = toWall.normalized;
+        var ray = new Ray(origin - direction * 0.08f, direction);
+        if (other.Raycast(ray, out var hit, toWall.magnitude + 0.25f))
+        {
+            point = hit.point;
+            normal = hit.normal;
+            return true;
+        }
+
+        point = closest;
+        normal = -direction;
+        return normal.sqrMagnitude > 0.0001f;
     }
 
     void TryHitOverlapping()

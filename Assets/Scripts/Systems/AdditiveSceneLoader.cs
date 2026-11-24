@@ -17,6 +17,14 @@ public sealed class AdditiveSceneLoader : MonoBehaviour
     };
 
     /// <summary>
+    /// Aplica resolución y teclas guardadas antes de cargar las escenas.
+    /// </summary>
+    void Awake()
+    {
+        GameSettings.ApplyOnStartup();
+    }
+
+    /// <summary>
     /// Tras los Awake del setup aditivo del editor: solo carga lo que falte.
     /// </summary>
     void Start()
@@ -38,6 +46,7 @@ public sealed class AdditiveSceneLoader : MonoBehaviour
             SceneManager.SetActiveScene(playerScene);
 
         ApplyPlayerSpawn();
+        GamePause.EnsureInScene();
     }
 
     /// <summary>

@@ -1,0 +1,236 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// Pausa el juego con Escape / Start: timeScale 0, mapa UI, cursor libre.
+/// </summary>
+[DisallowMultipleComponent]
+[DefaultExecutionOrder(-60)]
+public sealed class GamePause : MonoBehaviour
+{
+    const string PlayerMapName = "Player";
+    const string UiMapName = "UI";
+    const string PauseActionName = "Pause";
+    const string CancelActionName = "Cancel";
+    const string LookActionName = "Look";
+
+    /// <summary>Instancia activa, o null si aún no se creó.</summary>
+    public static GamePause Instance { get; private set; }
+
+    /// <summary>True mientras el menú de pausa está abierto.</summary>
+    public static bool IsPaused { get; private set; }
+
+    InputActionAsset _actions;
+    InputActionMap _playerMap;
+    InputActionMap _uiMap;
+    InputAction _pauseAction;
+    InputAction _cancelAction;
+    InputAction _lookAction;
+    int _openedFrame = int.MinValue;
+
+    /// <summary>
+    /// Crea el coordinador de pausa si no hay uno en la escena.
+    /// </summary>
+    public static GamePause EnsureInScene()
+    {
+        var existing = FindFirstObjectByType<GamePause>();
+        if (existing != null)
+            return existing;
+
+        var go = new GameObject("GamePause");
+        return go.AddComponent<GamePause>();
+    }
+
+    /// <summary>
+    /// Cachea mapas y acciones del asset project-wide.
+    /// </summary>
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        GameSettings.ApplyOnStartup();
+        _actions = InputSystem.actions;
+        if (_actions == null)
+            return;
+
+        _playerMap = _actions.FindActionMap(PlayerMapName, throwIfNotFound: false);
+        _uiMap = _actions.FindActionMap(UiMapName, throwIfNotFound: false);
+        _pauseAction = _playerMap != null ? _playerMap.FindAction(PauseActionName, throwIfNotFound: false) : null;
+        _cancelAction = _uiMap != null ? _uiMap.FindAction(CancelActionName, throwIfNotFound: false) : null;
+        _lookAction = _playerMap != null ? _playerMap.FindAction(LookActionName, throwIfNotFound: false) : null;
+        _pauseAction?.Enable();
+    }
+
+    /// <summary>
+    /// Asegura el canvas del menú y deja Pause escuchando aunque el mapa Player se apague.
+    /// </summary>
+    void Start()
+    {
+        _pauseAction?.Enable();
+        PauseMenuView.EnsureInScene();
+    }
+
+    /// <summary>
+    /// Restaura timeScale si este objeto se destruye pausado.
+    /// </summary>
+    void OnDestroy()
+    {
+        if (Instance != this)
+            return;
+
+        Instance = null;
+        if (!IsPaused)
+            return;
+
+        IsPaused = false;
+        Time.timeScale = 1f;
+        EnableGameplayMaps();
+    }
+
+    /// <summary>
+    /// Abre, cierra o vuelve atrás según Escape/Start y Cancel.
+    /// </summary>
+    void Update()
+    {
+        if (_pauseAction != null && _pauseAction.WasPressedThisFrame())
+        {
+            HandlePausePressed();
+            return;
+        }
+
+        if (!IsPaused || Time.frameCount <= _openedFrame)
+            return;
+
+        var menu = PauseMenuView.Instance;
+        if (menu != null && (menu.IsRebinding || menu.SuppressMenuBackThisFrame))
+            return;
+
+        if (_cancelAction != null && _cancelAction.WasPressedThisFrame())
+            HandleBack();
+    }
+
+    /// <summary>
+    /// Congela el juego y muestra el menú raíz.
+    /// </summary>
+    public void Pause()
+    {
+        if (IsPaused)
+            return;
+
+        IsPaused = true;
+        _openedFrame = Time.frameCount;
+        Time.timeScale = 0f;
+        DisableGameplayMaps();
+        ApplyCursor(false);
+        PauseMenuView.EnsureInScene().ShowRoot();
+    }
+
+    /// <summary>
+    /// Reanuda el juego y oculta el menú.
+    /// </summary>
+    public void Resume()
+    {
+        if (!IsPaused)
+            return;
+
+        IsPaused = false;
+        Time.timeScale = 1f;
+        EnableGameplayMaps();
+        ApplyCursor(true);
+        if (PauseMenuView.Instance != null)
+            PauseMenuView.Instance.Hide();
+    }
+
+    /// <summary>
+    /// En configuración vuelve al menú; en la raíz reanuda.
+    /// </summary>
+    public void HandleBack()
+    {
+        var menu = PauseMenuView.Instance;
+        if (menu != null && menu.IsRebinding)
+            return;
+
+        if (menu != null && menu.IsSettingsOpen)
+        {
+            menu.ShowRoot();
+            return;
+        }
+
+        Resume();
+    }
+
+    /// <summary>
+    /// Cierra el build. En el editor sale de Play.
+    /// </summary>
+    public void Quit()
+    {
+        Time.timeScale = 1f;
+        IsPaused = false;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
+    /// <summary>
+    /// Escape/Start: abre si está jugando; si está en pausa, vuelve atrás o reanuda.
+    /// </summary>
+    void HandlePausePressed()
+    {
+        if (!IsPaused)
+        {
+            Pause();
+            return;
+        }
+
+        var menu = PauseMenuView.Instance;
+        if (menu != null && (menu.IsRebinding || menu.SuppressMenuBackThisFrame))
+            return;
+
+        HandleBack();
+    }
+
+    /// <summary>
+    /// Apaga el mapa Player (menos Pause) y enciende el mapa UI.
+    /// </summary>
+    void DisableGameplayMaps()
+    {
+        _playerMap?.Disable();
+        _lookAction?.Disable();
+        _pauseAction?.Enable();
+        _uiMap?.Enable();
+    }
+
+    /// <summary>
+    /// Restaura el mapa Player y Look; apaga el mapa UI.
+    /// </summary>
+    void EnableGameplayMaps()
+    {
+        _uiMap?.Disable();
+        _playerMap?.Enable();
+        _lookAction?.Enable();
+        _pauseAction?.Enable();
+    }
+
+    /// <summary>
+    /// Delegado en la cámara del jugador si existe.
+    /// </summary>
+    static void ApplyCursor(bool lockCursor)
+    {
+        var camera = FindFirstObjectByType<ThirdPersonFollowCamera>();
+        if (camera != null)
+        {
+            camera.SetCursorLock(lockCursor);
+            return;
+        }
+
+        Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !lockCursor;
+    }
+}

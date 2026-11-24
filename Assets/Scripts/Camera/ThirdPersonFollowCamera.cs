@@ -45,7 +45,8 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
             playerLockOn = followTarget.GetComponentInParent<PlayerLockOn>();
 
         InitializeAnglesFromTransform();
-        ApplyCursorLock(true);
+        if (!GamePause.IsPaused)
+            ApplyCursorLock(true);
     }
 
     /// <summary>
@@ -61,7 +62,7 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     /// </summary>
     void Update()
     {
-        if (inputReader == null || IsLockOnActive())
+        if (GamePause.IsPaused || inputReader == null || IsLockOnActive())
             return;
 
         var look = inputReader.LookInput;
@@ -218,6 +219,14 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     {
         var height = config != null ? config.PivotHeight : 1.5f;
         return followTarget.position + Vector3.up * height;
+    }
+
+    /// <summary>
+    /// Bloquea o muestra el cursor (pausa / Play).
+    /// </summary>
+    public void SetCursorLock(bool lockCursor)
+    {
+        ApplyCursorLock(lockCursor);
     }
 
     /// <summary>

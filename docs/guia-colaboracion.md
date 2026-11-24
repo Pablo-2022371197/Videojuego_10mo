@@ -23,7 +23,9 @@ Roles:
 | `Assets/Scripts/Player/` | **jugador** | Motor, dodge, input, muerte |
 | `Assets/Scripts/Camera/` | **jugador** (`ThirdPerson*`) / **compartido** (`TestFlyCamera`) | Órbita del jugador y cámara de preview |
 | `Assets/Scripts/Enemies/` | **jefes** | Scripts de boss (cuando existan) |
-| `Assets/Scripts/Systems/` | coordinado | Loader y `SpawnPoint` |
+| `Assets/Scripts/Systems/` | coordinado | Loader, `SpawnPoint`, `GameSettings` |
+| `Assets/Scripts/UI/` | **jugador** | HUD y menú de pausa / configuración |
+| `Assets/Scripts/VFX/` | **jugador** | Partículas de cura, golpe, dodge |
 
 **Play siempre desde `SampleScene`.** El loader monta `PlayerSandbox` + `Level_Arena` + `BossSandbox`. El Arcángel se mueve a `Spawn_Player` si existe.
 
@@ -41,9 +43,9 @@ Hay que estar en **Play** y **hacer clic en la ventana Game** (no en Scene).
 | **E** o **Espacio** | Subir (eje Y mundo) |
 | **Q** o **Ctrl** | Bajar (eje Y mundo; no hay tope de altura) |
 | **Shift** | Más rápido |
-| **Escape** | Suelta el cursor |
+| **Escape** | Suelta el cursor (solo TestCamera, sin Arcángel) |
 
-Si también está el Arcángel (Play desde `SampleScene`), `TestCamera` se apaga sola para no pelear con la cámara del jugador. Para usarla: **Open Map Workspace** o **Open Boss Workspace** y Play.
+Si también está el Arcángel (Play desde `SampleScene`), `TestCamera` se apaga sola para no pelear con la cámara del jugador. **Escape** abre el menú de pausa (Continuar / Configuración / Salir). Para usar TestCamera: **Open Map Workspace** o **Open Boss Workspace** y Play.
 
 No copies el mapa a las otras escenas. El suelo vive **solo** en `Level_Arena`. Jugador y jefes lo **ven** en aditivo; no lo duplican.
 
