@@ -11,7 +11,7 @@ using UnityEngine;
 public sealed class PlayerHealUse : MonoBehaviour
 {
     [SerializeField, Min(1)] int healAmount = 40;
-    [SerializeField, Min(0.05f)] float lockDuration = 0.5f;
+    [SerializeField, Min(0.05f)] float lockDuration = 0.3f;
 
     [SerializeField] PlayerInputReader inputReader;
     [SerializeField] Health health;

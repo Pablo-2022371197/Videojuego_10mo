@@ -147,6 +147,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Archangel
       objectReference: {fileID: 0}
+    - target: {fileID: 3002969891888260060, guid: fd14be389a95f6740bc0088b372bc285, type: 3}
+      propertyPath: lockDuration
+      value: 0.3
+      objectReference: {fileID: 0}
     - target: {fileID: 3197834250412073406, guid: fd14be389a95f6740bc0088b372bc285, type: 3}
       propertyPath: lockOnTarget
       value: 
