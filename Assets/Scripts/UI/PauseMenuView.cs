@@ -1,0 +1,699 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+/// <summary>
+/// Menú de pausa construido en runtime: Continuar, Configuración (resolución y teclas) y Salir.
+/// </summary>
+[DisallowMultipleComponent]
+public sealed class PauseMenuView : MonoBehaviour
+{
+    const int MenuSortOrder = 100;
+    const string PlayerMapName = "Player";
+    const string MoveActionName = "Move";
+    const string AttackActionName = "Attack";
+    const string LockOnActionName = "LockOn";
+    const string DodgeActionName = "Dodge";
+    const string HealActionName = "Heal";
+
+    static readonly Color PanelColor = new Color(0.07f, 0.08f, 0.1f, 0.96f);
+    static readonly Color ButtonColor = new Color(0.16f, 0.18f, 0.22f, 1f);
+    static readonly Color ButtonHover = new Color(0.24f, 0.28f, 0.34f, 1f);
+    static readonly Color Accent = new Color(0.18f, 0.91f, 0.765f, 1f);
+
+    /// <summary>Instancia del canvas de pausa.</summary>
+    public static PauseMenuView Instance { get; private set; }
+
+    /// <summary>True si el panel de configuración está visible.</summary>
+    public bool IsSettingsOpen { get; private set; }
+
+    /// <summary>True mientras se espera una tecla para rebind.</summary>
+    public bool IsRebinding { get; private set; }
+
+    /// <summary>True el frame en que acaba un rebind, para que Escape no cierre Configuración.</summary>
+    public bool SuppressMenuBackThisFrame => Time.frameCount <= _suppressMenuBackUntilFrame;
+
+    int _suppressMenuBackUntilFrame = int.MinValue;
+
+    GameObject _rootPanel;
+    GameObject _settingsPanel;
+    GameObject _rebindOverlay;
+    Text _rebindOverlayText;
+    Dropdown _resolutionDropdown;
+    Toggle _fullscreenToggle;
+    Vector2Int[] _resolutions = Array.Empty<Vector2Int>();
+    readonly List<RebindRow> _rebindRows = new List<RebindRow>();
+    InputActionRebindingExtensions.RebindingOperation _rebindOperation;
+
+    /// <summary>
+    /// Crea el canvas del menú si no existe.
+    /// </summary>
+    public static PauseMenuView EnsureInScene()
+    {
+        if (Instance != null)
+            return Instance;
+
+        var existing = FindFirstObjectByType<PauseMenuView>();
+        if (existing != null)
+        {
+            Instance = existing;
+            return existing;
+        }
+
+        EnsureEventSystem();
+
+        var canvasGo = new GameObject("PauseCanvas");
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = MenuSortOrder;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
+
+        var view = canvasGo.AddComponent<PauseMenuView>();
+        view.Build();
+        view.Hide();
+        Instance = view;
+        return view;
+    }
+
+    /// <summary>
+    /// Muestra Continuar / Configuración / Salir.
+    /// </summary>
+    public void ShowRoot()
+    {
+        gameObject.SetActive(true);
+        _rootPanel.SetActive(true);
+        _settingsPanel.SetActive(false);
+        _rebindOverlay.SetActive(false);
+        IsSettingsOpen = false;
+        CancelRebind();
+    }
+
+    /// <summary>
+    /// Muestra resolución y rebinds.
+    /// </summary>
+    public void ShowSettings()
+    {
+        gameObject.SetActive(true);
+        _rootPanel.SetActive(false);
+        _settingsPanel.SetActive(true);
+        _rebindOverlay.SetActive(false);
+        IsSettingsOpen = true;
+        CancelRebind();
+        RefreshDisplayControls();
+        RefreshBindingLabels();
+    }
+
+    /// <summary>
+    /// Oculta el menú sin cambiar timeScale.
+    /// </summary>
+    public void Hide()
+    {
+        CancelRebind();
+        IsSettingsOpen = false;
+        gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Libera la operación de rebind si sigue viva.
+    /// </summary>
+    void OnDisable()
+    {
+        CancelRebind();
+    }
+
+    /// <summary>
+    /// Limpia la instancia estática.
+    /// </summary>
+    void OnDestroy()
+    {
+        CancelRebind();
+        if (Instance == this)
+            Instance = null;
+    }
+
+    /// <summary>
+    /// Construye dimmer, menú raíz, panel de settings y overlay de rebind.
+    /// </summary>
+    void Build()
+    {
+        var dimmer = CreateImage(transform, "Dimmer", new Color(0f, 0f, 0f, 0.62f));
+        StretchFull(dimmer.rectTransform);
+
+        _rootPanel = CreatePanel(transform, "RootPanel", new Vector2(420f, 360f));
+        var rootLayout = _rootPanel.AddComponent<VerticalLayoutGroup>();
+        ConfigureLayout(rootLayout, 18f, 14f);
+        _rootPanel.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        CreateTitle(_rootPanel.transform, "Pausa", 32);
+        CreateButton(_rootPanel.transform, "Continuar", () => GamePause.Instance?.Resume());
+        CreateButton(_rootPanel.transform, "Configuración", ShowSettings);
+        CreateButton(_rootPanel.transform, "Salir", () => GamePause.Instance?.Quit());
+
+        _settingsPanel = CreatePanel(transform, "SettingsPanel", new Vector2(560f, 760f));
+        var settingsLayout = _settingsPanel.AddComponent<VerticalLayoutGroup>();
+        ConfigureLayout(settingsLayout, 14f, 10f);
+
+        CreateTitle(_settingsPanel.transform, "Configuración", 28);
+        CreateLabel(_settingsPanel.transform, "Resolución", 18, FontStyle.Normal);
+        _resolutionDropdown = CreateDropdown(_settingsPanel.transform, "ResolutionDropdown");
+        _fullscreenToggle = CreateLabeledToggle(_settingsPanel.transform, "Pantalla completa");
+        CreateButton(_settingsPanel.transform, "Aplicar resolución", ApplyDisplay);
+
+        CreateLabel(_settingsPanel.transform, "Controles", 20, FontStyle.Bold);
+        AddRebindRow("Mover arriba", MoveActionName, "up");
+        AddRebindRow("Mover abajo", MoveActionName, "down");
+        AddRebindRow("Mover izquierda", MoveActionName, "left");
+        AddRebindRow("Mover derecha", MoveActionName, "right");
+        AddRebindRow("Atacar", AttackActionName, null);
+        AddRebindRow("Fijar objetivo", LockOnActionName, null);
+        AddRebindRow("Esquivar", DodgeActionName, null);
+        AddRebindRow("Curar", HealActionName, null);
+
+        CreateButton(_settingsPanel.transform, "Restablecer controles", ResetBindings);
+        CreateButton(_settingsPanel.transform, "Volver", () => GamePause.Instance?.HandleBack());
+
+        _rebindOverlay = CreateImage(transform, "RebindOverlay", new Color(0f, 0f, 0f, 0.72f)).gameObject;
+        StretchFull(_rebindOverlay.GetComponent<RectTransform>());
+        _rebindOverlayText = CreateLabel(_rebindOverlay.transform, "Pulsa una tecla…", 28, FontStyle.Bold);
+        var overlayRect = _rebindOverlayText.rectTransform;
+        overlayRect.anchorMin = Vector2.zero;
+        overlayRect.anchorMax = Vector2.one;
+        overlayRect.offsetMin = Vector2.zero;
+        overlayRect.offsetMax = Vector2.zero;
+        _rebindOverlayText.alignment = TextAnchor.MiddleCenter;
+        _rebindOverlay.SetActive(false);
+    }
+
+    /// <summary>
+    /// Fila etiqueta + binding actual + botón Cambiar.
+    /// </summary>
+    void AddRebindRow(string label, string actionName, string compositePart)
+    {
+        var row = CreateUIObject("Rebind_" + label, _settingsPanel.transform);
+        var rowRect = row.GetComponent<RectTransform>();
+        rowRect.sizeDelta = new Vector2(0f, 40f);
+        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 10f;
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = true;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        row.AddComponent<LayoutElement>().preferredHeight = 40f;
+
+        var nameText = CreateLabel(row.transform, label, 16, FontStyle.Normal);
+        nameText.alignment = TextAnchor.MiddleLeft;
+        nameText.GetComponent<LayoutElement>().flexibleWidth = 1.4f;
+
+        var bindingText = CreateLabel(row.transform, "—", 16, FontStyle.Bold);
+        bindingText.alignment = TextAnchor.MiddleCenter;
+        bindingText.color = Accent;
+        var bindingLayout = bindingText.GetComponent<LayoutElement>();
+        bindingLayout.preferredWidth = 150f;
+        bindingLayout.flexibleWidth = 0.8f;
+
+        var button = CreateButton(row.transform, "Cambiar", null);
+        button.GetComponent<LayoutElement>().preferredWidth = 120f;
+        button.GetComponent<LayoutElement>().flexibleWidth = 0f;
+
+        var rebind = new RebindRow
+        {
+            Label = label,
+            ActionName = actionName,
+            CompositePart = compositePart,
+            BindingLabel = bindingText,
+            Button = button
+        };
+        button.onClick.AddListener(() => BeginRebind(rebind));
+        _rebindRows.Add(rebind);
+    }
+
+    /// <summary>
+    /// Rellena el dropdown de resoluciones y el toggle de pantalla completa.
+    /// </summary>
+    void RefreshDisplayControls()
+    {
+        _resolutions = GameSettings.GetUniqueResolutions();
+        _resolutionDropdown.ClearOptions();
+        var options = new List<string>(_resolutions.Length);
+        var selected = 0;
+        for (var i = 0; i < _resolutions.Length; i++)
+        {
+            var res = _resolutions[i];
+            options.Add(res.x + " × " + res.y);
+            if (res.x == Screen.width && res.y == Screen.height)
+                selected = i;
+        }
+
+        if (options.Count == 0)
+        {
+            options.Add(Screen.width + " × " + Screen.height);
+            _resolutions = new[] { new Vector2Int(Screen.width, Screen.height) };
+        }
+
+        _resolutionDropdown.AddOptions(options);
+        _resolutionDropdown.value = selected;
+        _resolutionDropdown.RefreshShownValue();
+        _fullscreenToggle.isOn = Screen.fullScreen;
+    }
+
+    /// <summary>
+    /// Aplica y guarda la resolución y el modo de pantalla elegidos.
+    /// </summary>
+    void ApplyDisplay()
+    {
+        if (_resolutions == null || _resolutions.Length == 0)
+            return;
+
+        var index = Mathf.Clamp(_resolutionDropdown.value, 0, _resolutions.Length - 1);
+        var res = _resolutions[index];
+        GameSettings.ApplyDisplay(res.x, res.y, _fullscreenToggle.isOn);
+    }
+
+    /// <summary>
+    /// Actualiza el texto de cada fila con el binding efectivo.
+    /// </summary>
+    void RefreshBindingLabels()
+    {
+        for (var i = 0; i < _rebindRows.Count; i++)
+            _rebindRows[i].BindingLabel.text = GetBindingLabel(_rebindRows[i]);
+    }
+
+    /// <summary>
+    /// Quita overrides y vuelve a las teclas por defecto.
+    /// </summary>
+    void ResetBindings()
+    {
+        CancelRebind();
+        GameSettings.ResetBindingOverrides();
+        RefreshBindingLabels();
+    }
+
+    /// <summary>
+    /// Escucha la siguiente tecla o botón de ratón para esa acción.
+    /// </summary>
+    void BeginRebind(RebindRow row)
+    {
+        if (IsRebinding)
+            return;
+
+        var action = FindPlayerAction(row.ActionName);
+        if (action == null)
+            return;
+
+        var bindingIndex = FindBindingIndex(action, row.CompositePart);
+        if (bindingIndex < 0)
+            return;
+
+        CancelRebind();
+        IsRebinding = true;
+        _rebindOverlay.SetActive(true);
+        _rebindOverlayText.text = "Pulsa una tecla para «" + row.Label + "»\nEscape cancela";
+
+        action.Disable();
+        _rebindOperation = action
+            .PerformInteractiveRebinding(bindingIndex)
+            .WithCancelingThrough("<Keyboard>/escape")
+            .WithControlsExcluding("<Mouse>/position")
+            .WithControlsExcluding("<Mouse>/delta")
+            .WithControlsExcluding("<Pointer>/position")
+            .WithControlsExcluding("<Pointer>/delta")
+            .OnComplete(_ => FinishRebind(action, save: true))
+            .OnCancel(_ => FinishRebind(action, save: false))
+            .Start();
+    }
+
+    /// <summary>
+    /// Cierra el listening, opcionalmente guarda y refresca etiquetas.
+    /// </summary>
+    void FinishRebind(InputAction action, bool save)
+    {
+        _rebindOperation?.Dispose();
+        _rebindOperation = null;
+        IsRebinding = false;
+        _suppressMenuBackUntilFrame = Time.frameCount;
+        if (_rebindOverlay != null)
+            _rebindOverlay.SetActive(false);
+
+        if (action != null && !GamePause.IsPaused)
+            action.Enable();
+        if (save)
+            GameSettings.SaveBindingOverrides();
+        RefreshBindingLabels();
+    }
+
+    /// <summary>
+    /// Aborta el listening si hay una operación en curso.
+    /// </summary>
+    void CancelRebind()
+    {
+        if (_rebindOperation == null)
+        {
+            IsRebinding = false;
+            if (_rebindOverlay != null)
+                _rebindOverlay.SetActive(false);
+            return;
+        }
+
+        _rebindOperation.Cancel();
+    }
+
+    /// <summary>
+    /// Texto legible del binding de teclado/ratón de esa fila.
+    /// </summary>
+    static string GetBindingLabel(RebindRow row)
+    {
+        var action = FindPlayerAction(row.ActionName);
+        if (action == null)
+            return "—";
+
+        var index = FindBindingIndex(action, row.CompositePart);
+        if (index < 0)
+            return "—";
+
+        var display = action.GetBindingDisplayString(index, InputBinding.DisplayStringOptions.DontIncludeInteractions);
+        return string.IsNullOrEmpty(display) ? "—" : display;
+    }
+
+    /// <summary>
+    /// Acción del mapa Player en el asset project-wide.
+    /// </summary>
+    static InputAction FindPlayerAction(string actionName)
+    {
+        var asset = InputSystem.actions;
+        if (asset == null)
+            return null;
+
+        var map = asset.FindActionMap(PlayerMapName, throwIfNotFound: false);
+        return map != null ? map.FindAction(actionName, throwIfNotFound: false) : null;
+    }
+
+    /// <summary>
+    /// Índice del binding de teclado/ratón, o de una parte del compuesto Move.
+    /// </summary>
+    static int FindBindingIndex(InputAction action, string compositePart)
+    {
+        var bindings = action.bindings;
+        for (var i = 0; i < bindings.Count; i++)
+        {
+            var binding = bindings[i];
+            if (!string.IsNullOrEmpty(compositePart))
+            {
+                if (!binding.isPartOfComposite)
+                    continue;
+                if (!string.Equals(binding.name, compositePart, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (IsKeyboardOrMouseBinding(binding))
+                    return i;
+                continue;
+            }
+
+            if (binding.isComposite || binding.isPartOfComposite)
+                continue;
+            if (IsKeyboardOrMouseBinding(binding))
+                return i;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// True si el binding pertenece al grupo Keyboard&Mouse o a teclado/ratón por path.
+    /// </summary>
+    static bool IsKeyboardOrMouseBinding(InputBinding binding)
+    {
+        var groups = binding.groups ?? string.Empty;
+        if (groups.IndexOf("Keyboard&Mouse", StringComparison.OrdinalIgnoreCase) >= 0)
+            return true;
+
+        var path = binding.path ?? string.Empty;
+        return path.IndexOf("Keyboard", StringComparison.OrdinalIgnoreCase) >= 0
+            || path.IndexOf("Mouse", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>
+    /// Crea EventSystem + InputSystemUIInputModule si la escena no tiene uno.
+    /// </summary>
+    static void EnsureEventSystem()
+    {
+        if (FindFirstObjectByType<EventSystem>() != null)
+            return;
+
+        var go = new GameObject("EventSystem");
+        go.AddComponent<EventSystem>();
+        go.AddComponent<InputSystemUIInputModule>();
+    }
+
+    /// <summary>
+    /// Panel centrado con fondo oscuro.
+    /// </summary>
+    static GameObject CreatePanel(Transform parent, string name, Vector2 size)
+    {
+        var image = CreateImage(parent, name, PanelColor);
+        var rect = image.rectTransform;
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = size;
+        image.raycastTarget = true;
+        return image.gameObject;
+    }
+
+    /// <summary>
+    /// Título centrado para los paneles.
+    /// </summary>
+    static Text CreateTitle(Transform parent, string text, int size)
+    {
+        var label = CreateLabel(parent, text, size, FontStyle.Bold);
+        label.alignment = TextAnchor.MiddleCenter;
+        label.GetComponent<LayoutElement>().preferredHeight = size + 16f;
+        return label;
+    }
+
+    /// <summary>
+    /// Botón de menú con texto blanco.
+    /// </summary>
+    static Button CreateButton(Transform parent, string text, UnityEngine.Events.UnityAction onClick)
+    {
+        var go = CreateUIObject(text + "Button", parent);
+        go.AddComponent<LayoutElement>().preferredHeight = 44f;
+        var image = go.AddComponent<Image>();
+        image.color = ButtonColor;
+        var button = go.AddComponent<Button>();
+        var colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = ButtonHover;
+        colors.pressedColor = Accent;
+        colors.selectedColor = ButtonHover;
+        button.colors = colors;
+        if (onClick != null)
+            button.onClick.AddListener(onClick);
+
+        var label = CreateLabel(go.transform, text, 18, FontStyle.Bold);
+        StretchFull(label.rectTransform);
+        label.alignment = TextAnchor.MiddleCenter;
+        label.raycastTarget = false;
+        return button;
+    }
+
+    /// <summary>
+    /// Dropdown uGUI con template mínimo (viewport + item).
+    /// </summary>
+    static Dropdown CreateDropdown(Transform parent, string name)
+    {
+        var root = CreateUIObject(name, parent);
+        root.AddComponent<LayoutElement>().preferredHeight = 40f;
+        var background = root.AddComponent<Image>();
+        background.color = ButtonColor;
+        var dropdown = root.AddComponent<Dropdown>();
+
+        var caption = CreateLabel(root.transform, "Resolución", 16, FontStyle.Normal);
+        StretchFull(caption.rectTransform);
+        caption.alignment = TextAnchor.MiddleCenter;
+        caption.raycastTarget = false;
+
+        var template = CreateUIObject("Template", root.transform);
+        var templateRect = template.GetComponent<RectTransform>();
+        templateRect.anchorMin = new Vector2(0f, 0f);
+        templateRect.anchorMax = new Vector2(1f, 0f);
+        templateRect.pivot = new Vector2(0.5f, 1f);
+        templateRect.anchoredPosition = Vector2.zero;
+        templateRect.sizeDelta = new Vector2(0f, 180f);
+        template.AddComponent<Image>().color = new Color(0.1f, 0.11f, 0.13f, 1f);
+        var scroll = template.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+
+        var viewport = CreateUIObject("Viewport", template.transform);
+        StretchFull(viewport.GetComponent<RectTransform>());
+        viewport.AddComponent<Image>().color = Color.white;
+        var mask = viewport.AddComponent<Mask>();
+        mask.showMaskGraphic = false;
+
+        var content = CreateUIObject("Content", viewport.transform);
+        var contentRect = content.GetComponent<RectTransform>();
+        contentRect.anchorMin = new Vector2(0f, 1f);
+        contentRect.anchorMax = new Vector2(1f, 1f);
+        contentRect.pivot = new Vector2(0.5f, 1f);
+        contentRect.sizeDelta = new Vector2(0f, 32f);
+        var contentLayout = content.AddComponent<VerticalLayoutGroup>();
+        contentLayout.childForceExpandHeight = false;
+        contentLayout.childForceExpandWidth = true;
+        contentLayout.childControlHeight = true;
+        contentLayout.childControlWidth = true;
+        var fitter = content.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        var item = CreateUIObject("Item", content.transform);
+        item.AddComponent<LayoutElement>().preferredHeight = 32f;
+        var itemImage = item.AddComponent<Image>();
+        itemImage.color = new Color(0.18f, 0.2f, 0.24f, 1f);
+        var toggle = item.AddComponent<Toggle>();
+        toggle.targetGraphic = itemImage;
+
+        var itemLabel = CreateLabel(item.transform, "Item Label", 16, FontStyle.Normal);
+        StretchFull(itemLabel.rectTransform);
+        itemLabel.alignment = TextAnchor.MiddleCenter;
+        itemLabel.raycastTarget = false;
+
+        scroll.content = contentRect;
+        scroll.viewport = viewport.GetComponent<RectTransform>();
+        dropdown.targetGraphic = background;
+        dropdown.template = templateRect;
+        dropdown.captionText = caption;
+        dropdown.itemText = itemLabel;
+        template.SetActive(false);
+        return dropdown;
+    }
+
+    /// <summary>
+    /// Toggle con caja y etiqueta a la derecha.
+    /// </summary>
+    static Toggle CreateLabeledToggle(Transform parent, string label)
+    {
+        var row = CreateUIObject(label + "Toggle", parent);
+        row.AddComponent<LayoutElement>().preferredHeight = 40f;
+        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 12f;
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = true;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+
+        var box = CreateUIObject("Box", row.transform);
+        box.AddComponent<LayoutElement>().preferredWidth = 28f;
+        var boxImage = box.AddComponent<Image>();
+        boxImage.color = ButtonColor;
+
+        var check = CreateUIObject("Checkmark", box.transform);
+        StretchFull(check.GetComponent<RectTransform>());
+        var checkImage = check.AddComponent<Image>();
+        checkImage.color = Accent;
+
+        var toggle = box.AddComponent<Toggle>();
+        toggle.targetGraphic = boxImage;
+        toggle.graphic = checkImage;
+        toggle.isOn = Screen.fullScreen;
+
+        var text = CreateLabel(row.transform, label, 18, FontStyle.Normal);
+        text.alignment = TextAnchor.MiddleLeft;
+        text.GetComponent<LayoutElement>().flexibleWidth = 1f;
+        return toggle;
+    }
+
+    /// <summary>
+    /// Texto uGUI con la fuente builtin.
+    /// </summary>
+    static Text CreateLabel(Transform parent, string text, int size, FontStyle style)
+    {
+        var go = CreateUIObject(text + "Label", parent);
+        var uiText = go.AddComponent<Text>();
+        uiText.font = ResolveUiFont();
+        uiText.fontSize = size;
+        uiText.fontStyle = style;
+        uiText.color = Color.white;
+        uiText.text = text;
+        uiText.alignment = TextAnchor.MiddleLeft;
+        uiText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        uiText.verticalOverflow = VerticalWrapMode.Overflow;
+        if (go.GetComponent<LayoutElement>() == null)
+            go.AddComponent<LayoutElement>().preferredHeight = size + 10f;
+        return uiText;
+    }
+
+    /// <summary>
+    /// Image de color sólido.
+    /// </summary>
+    static Image CreateImage(Transform parent, string name, Color color)
+    {
+        var go = CreateUIObject(name, parent);
+        var image = go.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = true;
+        return image;
+    }
+
+    /// <summary>
+    /// RectTransform vacío hijo de parent.
+    /// </summary>
+    static GameObject CreateUIObject(string name, Transform parent)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        return go;
+    }
+
+    /// <summary>
+    /// Padding y spacing de un VerticalLayoutGroup de menú.
+    /// </summary>
+    static void ConfigureLayout(VerticalLayoutGroup layout, float padding, float spacing)
+    {
+        layout.padding = new RectOffset((int)padding, (int)padding, (int)padding, (int)padding);
+        layout.spacing = spacing;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+    }
+
+    /// <summary>
+    /// Ancla el rect a los cuatro bordes del padre.
+    /// </summary>
+    static void StretchFull(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    /// <summary>
+    /// Fuente builtin de Unity (LegacyRuntime o Arial).
+    /// </summary>
+    static Font ResolveUiFont()
+    {
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font != null)
+            return font;
+
+        return Resources.GetBuiltinResource<Font>("Arial.ttf");
+    }
+
+    sealed class RebindRow
+    {
+        public string Label;
+        public string ActionName;
+        public string CompositePart;
+        public Text BindingLabel;
+        public Button Button;
+    }
+}

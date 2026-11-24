@@ -175,6 +175,9 @@ public sealed class PlayerDodge : MonoBehaviour
         _isLeanActive = true;
 
         playerAttack?.CancelAttackForDodge();
+        SoftParticleFactory.PlayDodge(
+            transform.position + Vector3.up * 0.08f,
+            -_dodgeDirection);
     }
 
     /// <summary>

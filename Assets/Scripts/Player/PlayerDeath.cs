@@ -56,6 +56,7 @@ public sealed class PlayerDeath : MonoBehaviour
     void Start()
     {
         PlayerHealthBarView.EnsureInScene(health);
+        GamePause.EnsureInScene();
     }
 
     /// <summary>

@@ -27,9 +27,10 @@ Assets/
     ├── Player/               # Input, movimiento, dodge, muerte, preview de animaciones
     ├── Combat/               # Ataque, hitbox, vida, lock-on, zona de daño, pickup de cura
     ├── Camera/               # Órbita del jugador + TestFlyCamera (preview mapa/jefes)
-    ├── UI/                   # Retícula, barras de vida (rastro blancuzco de daño/cura)
+    ├── UI/                   # Retícula, barras de vida, menú de pausa / configuración
+    ├── VFX/                  # SoftParticleFactory (bursts de cura, sangre, pared, dodge)
     ├── Enemies/              # Placeholder (vacío; jefes irán aquí)
-    ├── Systems/              # AdditiveSceneLoader, SpawnPoint
+    ├── Systems/              # AdditiveSceneLoader, SpawnPoint, GameSettings
     └── Editor/               # Menús Tools/* para cablear escena y animator
 ```
 
@@ -64,9 +65,10 @@ PlayerDodge (+100 Fixed)    → esquive; inclinación procedural; bloquea motor/
 PlayerAttack (+50)          → un click = un golpe; combo; hitbox por tiempo normalizado; lock de locomoción hasta movementUnlock
 PlayerDeath                 → al 0 HP: archangel_die y el cuerpo se queda; no revive con cura
 PlayerHitReact              → daño no letal: archangel_hit; bloquea locomoción hasta movementUnlockLeadMs antes del final
-PlayerHealUse               → cargas de cura; R gasta 1 (40 HP) si falta vida; lock 0.5 s + partículas teal
-SwordHitbox                 → trigger en la espada; un impacto por swing dentro de la ventana del clip
-AnimationPreviewHotkeys     → teclas 0-9 (debug / preview de clips)
+PlayerHealUse               → cargas de cura; R gasta 1 (40 HP) si falta vida; lock 0.5 s + burst teal
+SwordHitbox                 → trigger en la espada; un impacto por swing; sangre en enemigo, chispas/polvo/rocas en pared
+AnimationPreviewHotkeys     → teclas 0-9 (debug / preview de clips); ignoradas con el menú de pausa abierto
+GamePause (-60)             → Escape / Start: pausa, mapa UI, cursor libre
 ```
 
 **Main Camera (jugador)**
@@ -90,6 +92,15 @@ Si Play carga al Arcángel, `TestFlyCamera` se apaga sola.
 LockOnReticleView           → círculo blanco sobre AimWorldPoint del enemigo fijado
 EnemyHealthBarView          → barra roja superior + rastro blancuzco; visible si el objetivo está en rango de lock
 PlayerHealthBarView         → barra roja esquina inferior izquierda + rastro blancuzco + contador de cargas
+PauseMenuView               → Esc: Continuar / Configuración / Salir (resolución + rebinds)
+```
+
+**VFX**
+
+```text
+SoftParticleFactory         → billboards suaves (textura radial). Cura y pickup: additive teal.
+                            → Golpe enemigo: sangre. Golpe pared: chispas + polvo + rocas. Dodge: polvo al pie.
+                            → El suelo (normal.y alta) no emite impacto de pared.
 ```
 
 **TargetTest**
@@ -105,18 +116,18 @@ Health                      → HP; al 0 se destruye (dummy) o se queda el cuerp
 |--------|---------|-----------------|
 | `PlayerInputReader` | Player | Lee mapa **Player** del `.inputactions`; expone movimiento, ataque, lock-on, dodge y heal. |
 | `PlayerMotor` | Player | Física de movimiento (`linearVelocity`), giro hacia la cámara o el lock, deslizamiento en paredes. Se detiene si `Health` llega a 0. |
-| `PlayerDodge` | Player | Esquive: distancia/velocidad/cooldown; lean 20°; con lock-on el yaw sigue al enemigo y la inclinación va al dodge. |
-| `PlayerDeath` | Player | Escucha `Health.Died`, reproduce `archangel_die` y crea la barra de vida del jugador. |
+| `PlayerDodge` | Player | Esquive: distancia/velocidad/cooldown; lean 20°; polvo al pie; con lock-on el yaw sigue al enemigo y la inclinación va al dodge. |
+| `PlayerDeath` | Player | Escucha `Health.Died`, reproduce `archangel_die` y crea la barra de vida del jugador y el menú de pausa. |
 | `PlayerHitReact` | Player | Escucha `Health.Damaged`, reproduce `archangel_hit` y bloquea movimiento/giro hasta `movementUnlockLeadMs` (ms) antes de que acabe el clip. |
-| `PlayerHealUse` | Player | Cargas de cura. R / D-pad Up gasta 1 (40 HP) si falta vida y hay cargas; bloquea locomoción 0.5 s y emite partículas verde azulado. |
+| `PlayerHealUse` | Player | Cargas de cura. R / D-pad Up gasta 1 (40 HP) si falta vida y hay cargas; bloquea locomoción 0.5 s y emite un burst teal. |
 | `MovementConfig` | Player | Velocidad y velocidad de giro (asset en `Data/`). |
 | `AnimationPreviewHotkeys` | Player | Teclas 0-9 para probar clips; vuelve a idle con CrossFade (excepto `archangel_die` / `archangel_hit`). |
 | `PlayerAttack` | Combat | Click → `archangel_attack00` / `archangel_attack01`; combo; hitbox normalizada; `movementUnlockNormalizedTime` suelta movimiento y giro; `CancelAttackForDodge`. |
-| `SwordHitbox` | Combat | Cápsula trigger en la malla de la espada; un hit por swing. |
+| `SwordHitbox` | Combat | Cápsula trigger en la malla de la espada; un hit de daño por swing; sangre en enemigo; chispas/polvo/rocas en pared. |
 | `CombatConfig` | Combat | Daño y ventana de hitbox (asset en `Data/`). |
 | `Health` | Combat | Vida compartida. Dummy: `destroyOnDeath`. Jugador: 100 HP, no se destruye; `Heal` no revive. |
 | `DamageZone` | Combat | Cuadrado rojo: 10 daño al entrar y cada segundo. Solo el jugador. Prefab `Prefabs/Items/DamagePad`. |
-| `HealPickup` | Combat | Brillo verde azulado: suma 3 cargas y desaparece (no cura al recoger). Prefab `Prefabs/Items/HealGlow`. |
+| `HealPickup` | Combat | Brillo verde azulado: suma 3 cargas, burst teal y desaparece (no cura al recoger). Prefab `Prefabs/Items/HealGlow`. |
 | `PlayerLockOn` | Combat | Toggle de lock sobre `LockOnTarget`; rango y ruptura. |
 | `LockOnConfig` | Combat | Distancias, suavizado y ancla vertical en pantalla (asset en `Data/`). |
 | `LockOnTarget` | Combat | Punto de apuntado (`Aim Height`) para cámara y retícula. |
@@ -129,7 +140,11 @@ Health                      → HP; al 0 se destruye (dummy) o se queda el cuerp
 | `HealthBarTrailConfig` | UI | Hold, recorte y color del rastro (asset en `Data/`). |
 | `EnemyHealthBarView` | UI | Fill rojo del enemigo + rastro blanco; visible si el objetivo está en rango de lock. |
 | `PlayerHealthBarView` | UI | Fill rojo del jugador + rastro blanco, ancla abajo-izquierda; contador de cargas encima. |
-| `AdditiveSceneLoader` | Systems | En bootstrap: carga PlayerSandbox, Level_Arena y BossSandbox. |
+| `GamePause` | UI | Escape / Start: `timeScale` 0, mapa UI, cursor libre. |
+| `PauseMenuView` | UI | Canvas de pausa: Continuar, Configuración (resolución y teclas) y Salir. |
+| `SoftParticleFactory` | VFX | Bursts de billboard suave (cura, pickup, sangre, pared, dodge). |
+| `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen y overrides de Input System. |
+| `AdditiveSceneLoader` | Systems | En bootstrap: aplica settings, carga PlayerSandbox, Level_Arena y BossSandbox, crea la pausa. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |
 
 ## Input (acciones relevantes)
@@ -144,11 +159,14 @@ Definidas en [`Assets/Input/InputSystem_Actions.inputactions`](../Input/InputSys
 | **LockOn** | Q / click stick derecho (fijar enemigo) |
 | **Dodge** | **Shift** (toque) / **B** (mando, `buttonEast`) |
 | **Heal** | **R** / **D-pad Up** (gasta 1 carga, 40 HP; no hace nada con vida llena o 0 cargas) |
+| **Pause** | **Escape** / **Start** (menú: Continuar, Configuración, Salir) |
 | **Sprint** | Misma tecla **Shift** con interacción **Hold** (reservado; correr no implementado) |
 
 **Dodge:** solo si el ataque ya desbloqueó movimiento (`movementUnlockNormalizedTime`). Sin WASD, esquiva hacia donde mira el modelo. Con WASD, hacia input relativo a cámara. El **desplazamiento** bloquea motor y ataques; la **vuelta de inclinación** puede durar más y no bloquea golpes.
 
 **TestCamera:** no usa estas acciones. WASD / mouse / Q-E en el propio script. Play en **Open Map Workspace** o **Open Boss Workspace**; clic en Game.
+
+**Pausa:** Escape (o Start en mando) abre el menú. Configuración guarda resolución, pantalla completa y rebinds de Move/Attack/LockOn/Dodge/Heal en PlayerPrefs. Escape en configuración vuelve al menú; en el menú raíz reanuda. Attack sale solo de la acción (el click izquierdo es el binding por defecto, reasignable).
 
 En Play: haz **clic en la ventana Game** para que el teclado y el mouse lleguen al juego (sobre todo con cursor bloqueado).
 

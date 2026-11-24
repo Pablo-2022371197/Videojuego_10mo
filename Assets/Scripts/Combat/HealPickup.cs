@@ -53,6 +53,7 @@ public sealed class HealPickup : MonoBehaviour
 
         _consumed = true;
         healUse.AddCharges(chargesToAdd);
+        SoftParticleFactory.PlayHealPickup(transform.position);
         Destroy(gameObject);
     }
 

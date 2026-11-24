@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Lee el asset <c>InputSystem_Actions</c> (mapa Player) y expone intención de juego
-/// (mover, atacar) sin atar teclas en el resto de scripts.
+/// (mover, atacar, dodge, cura) sin atar teclas en el resto de scripts.
 /// Corre antes que <see cref="PlayerMotor"/> y <see cref="PlayerAttack"/> (execution order -50).
 /// </summary>
 [DisallowMultipleComponent]
@@ -33,7 +33,7 @@ public sealed class PlayerInputReader : MonoBehaviour
     /// <summary>True solo el frame en que se pulsó Attack (click izquierdo por defecto).</summary>
     public bool AttackPressedThisFrame { get; private set; }
 
-    /// <summary>True mientras Attack o el click izquierdo siguen pulsados.</summary>
+    /// <summary>True mientras Attack sigue pulsado.</summary>
     public bool AttackHeld { get; private set; }
 
     /// <summary>True solo el frame en que se pulsó LockOn (Q / click stick derecho).</summary>
@@ -70,6 +70,9 @@ public sealed class PlayerInputReader : MonoBehaviour
     /// </summary>
     void OnEnable()
     {
+        if (GamePause.IsPaused)
+            return;
+
         _playerMap?.Enable();
         _moveAction?.Enable();
         _attackAction?.Enable();
@@ -83,16 +86,20 @@ public sealed class PlayerInputReader : MonoBehaviour
     /// </summary>
     void Update()
     {
+        if (GamePause.IsPaused)
+        {
+            MoveInput = Vector2.zero;
+            AttackPressedThisFrame = false;
+            AttackHeld = false;
+            LockOnPressedThisFrame = false;
+            DodgePressedThisFrame = false;
+            HealPressedThisFrame = false;
+            return;
+        }
+
         MoveInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
-
-        var mouse = Mouse.current;
-        var mouseClicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
-        var mouseHeld = mouse != null && mouse.leftButton.isPressed;
-        var actionPressed = _attackAction != null && _attackAction.WasPressedThisFrame();
-        var actionHeld = _attackAction != null && _attackAction.IsPressed();
-
-        AttackPressedThisFrame = mouseClicked || actionPressed;
-        AttackHeld = mouseHeld || actionHeld;
+        AttackPressedThisFrame = _attackAction != null && _attackAction.WasPressedThisFrame();
+        AttackHeld = _attackAction != null && _attackAction.IsPressed();
         LockOnPressedThisFrame = _lockOnAction != null && _lockOnAction.WasPressedThisFrame();
         DodgePressedThisFrame = _dodgeAction != null && _dodgeAction.WasPressedThisFrame();
         HealPressedThisFrame = _healAction != null && _healAction.WasPressedThisFrame();
