@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Vida para jugador y enemigos. Al llegar a 0 dispara <see cref="Died"/>;
-/// solo destruye el GameObject si <see cref="destroyOnDeath"/> está activo (dummy).
+/// solo destruye el GameObject si <see cref="destroyOnDeath"/> está activo (dummy y jefe).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class Health : MonoBehaviour

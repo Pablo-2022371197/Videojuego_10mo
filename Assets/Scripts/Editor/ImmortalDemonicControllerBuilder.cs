@@ -82,6 +82,7 @@ public static class ImmortalDemonicControllerBuilder
 
         var attackState = sm.AddState(BossAttack.AttackStateName);
         attackState.motion = attackClip;
+        attackState.speed = 0.8f;
 
         var back = attackState.AddTransition(idleState);
         back.hasExitTime = true;

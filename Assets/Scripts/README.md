@@ -51,7 +51,7 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 |--------|--------|-----|
 | `PlayerDefaultMovement.asset` | `MovementConfig` | Velocidad y giro del jugador. |
 | `ThirdPersonCameraConfig.asset` | `ThirdPersonCameraConfig` | Distancia, pivote, sensibilidad, límites de pitch. |
-| `LockOnConfig.asset` | `LockOnConfig` | Rango de lock, suavizado de cámara, altura en pantalla del objetivo (`ScreenAnchorNormalizedY`, 0.6 = 3/5 del alto). |
+| `LockOnConfig.asset` | `LockOnConfig` | Rango de lock, flick de cambio, barra overhead (5 m, fade), despliegue de barra de jefe y ancla de cámara (`ScreenAnchorNormalizedY`). |
 | `CombatConfig.asset` | `CombatConfig` | Daño y ventana de hitbox del Arcángel en tiempo **normalizado del clip**. No retocar a ojo: están medidas contra su animación. |
 | `BossCombatConfig.asset` | `BossCombatConfig` | Daño, rango XZ (~4 m), cooldown 1 s y ventana de hitbox del jefe (partida 0.25–0.65; afinar con F3 y velocidad x0.25). No reutiliza las ventanas del Arcángel. |
 | `HealthBarTrailConfig.asset` | `HealthBarTrailConfig` | Hold, duración del recorte y color del rastro blancuzco de las barras de vida. |
@@ -61,7 +61,7 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 ```text
 PlayerInputReader (-50)     → MoveInput, Attack, LockOn, Dodge, Heal (R / D-pad Up)
         ↓
-PlayerLockOn (-40)          → Q / stick derecho: fija el LockOnTarget más cercano en rango; suelta al alejarse
+PlayerLockOn (-40)          → Q fija el LockOnTarget más cercano; con lock, un gesto de Look cambia al más cercano en esa dirección; suelta al alejarse
 PlayerMotor                 → Rigidbody + WASD relativo a cámara (strafe en lock; desliza en paredes; se para al morir)
 PlayerDodge (+100 Fixed)    → esquive; inclinación procedural; bloquea motor/ataques solo durante el desplazamiento
 PlayerAttack (+50)          → un click = un golpe; combo; hitbox por tiempo normalizado; lock de locomoción hasta movementUnlock
@@ -93,7 +93,8 @@ Si Play carga al Arcángel, `TestFlyCamera` se apaga sola.
 
 ```text
 LockOnReticleView           → círculo blanco sobre AimWorldPoint del enemigo fijado
-EnemyHealthBarView          → barra roja superior + rastro blancuzco; visible si el objetivo está en rango de lock
+EnemyHealthBarView          → barra de jefe arriba-centro; se despliega del centro a los lados al entrar en rango de lock
+OverheadHealthBarView       → barra pequeña sobre la cabeza de enemigos no-jefe; 5 m o fijado; fade in/out
 PlayerHealthBarView         → barra roja esquina inferior izquierda + rastro blancuzco + contador de cargas
 PauseMenuView               → Esc: Continuar / Configuración / Salir (resolución, rebinds, hitboxes, velocidad)
 CombatDebugDrawer           → etiqueta HITBOX DEBUG arriba-derecha cuando el overlay está on
@@ -111,7 +112,7 @@ SoftParticleFactory         → billboards suaves (textura radial). Cura y picku
 
 ```text
 LockOnTarget                → marca dummy o jefe como objetivo (Aim Height = punto de retícula)
-Health                      → HP; al 0 se destruye (dummy) o se queda el cuerpo (jugador y jefe)
+Health                      → HP; al 0 se destruye dummy y jefe; el cuerpo del jugador se queda
 BossAttack                  → idle = walk Alternate en el sitio (sin root motion ni yaw);
                             → si el jugador está en rango XZ, Attack Alternate_full, hitboxes de espada,
                             → cooldown 1 s al terminar el clip; si no hay nadie cerca, se queda en idle
@@ -134,11 +135,11 @@ BossAttack                  → idle = walk Alternate en el sitio (sin root moti
 | `DamageHitbox` | Combat | Marcador en el collider de daño; el overlay de debug lo pinta en rojo si está activo. |
 | `CombatDebugDrawer` | Combat | Overlay de hitboxes (F3 / Configuración): cuerpo en blanco, daño en rojo. |
 | `CombatConfig` | Combat | Daño y ventana de hitbox (asset en `Data/`). |
-| `Health` | Combat | Vida compartida. Dummy: `destroyOnDeath`. Jugador: 100 HP, no se destruye; `Heal` no revive. |
+| `Health` | Combat | Vida compartida. Dummy y jefe: `destroyOnDeath`. Jugador: 100 HP, no se destruye; `Heal` no revive. Jefe: 300 HP. |
 | `DamageZone` | Combat | Cuadrado rojo: 10 daño al entrar y cada segundo. Solo el jugador. Prefab `Prefabs/Items/DamagePad`. |
 | `HealPickup` | Combat | Brillo verde azulado: suma 3 cargas, burst teal y desaparece (no cura al recoger). Prefab `Prefabs/Items/HealGlow`. |
-| `PlayerLockOn` | Combat | Q fija el `LockOnTarget` vivo más cercano en rango (dummy o jefe); suelta al alejarse. |
-| `LockOnConfig` | Combat | Distancias, suavizado y ancla vertical en pantalla (asset en `Data/`). |
+| `PlayerLockOn` | Combat | Q fija el más cercano. Con lock, un gesto de Look (mouse/stick) salta al más cercano en esa dirección de pantalla. |
+| `LockOnConfig` | Combat | Distancias, flick de cambio, barra overhead (5 m, fade) y despliegue de barra de jefe (asset en `Data/`). |
 | `LockOnTarget` | Combat | Punto de apuntado (`Aim Height`) para cámara y retícula. |
 | `CameraInputReader` | Camera | Acción **Look**. |
 | `ThirdPersonFollowCamera` | Camera | Posición/órbita; en lock coloca el objetivo a `ScreenAnchorNormalizedY`. |
@@ -147,7 +148,8 @@ BossAttack                  → idle = walk Alternate en el sitio (sin root moti
 | `LockOnReticleView` | UI | Sigue `AimWorldPoint` en pantalla. |
 | `HealthBarTrail` | UI | Rastro blancuzco de daño/cura; tiempos y color en `HealthBarTrailConfig`. |
 | `HealthBarTrailConfig` | UI | Hold, recorte y color del rastro (asset en `Data/`). |
-| `EnemyHealthBarView` | UI | Fill rojo del enemigo + rastro blanco; visible si el objetivo está en rango de lock. |
+| `EnemyHealthBarView` | UI | Barra de jefe arriba; unfold centro→lados al entrar en rango de lock (~15 m). |
+| `OverheadHealthBarView` | UI | Barra sobre la cabeza de no-jefes; visible a 5 m o si está fijado; fade in/out. |
 | `PlayerHealthBarView` | UI | Fill rojo del jugador + rastro blanco, ancla abajo-izquierda; contador de cargas encima. |
 | `GamePause` | UI | Escape / Start: `timeScale` 0, mapa UI, cursor libre. Al reanudar usa la velocidad de debug. |
 | `PauseMenuView` | UI | Canvas de pausa: Continuar, Configuración (resolución, teclas, hitboxes y velocidad x0.25–x1) y Salir. |
@@ -165,9 +167,9 @@ Definidas en [`Assets/Input/InputSystem_Actions.inputactions`](../Input/InputSys
 | Acción | Uso por defecto |
 |--------|------------------|
 | **Move** | WASD / stick izquierdo |
-| **Look** | Movimiento del mouse / stick derecho |
+| **Look** | Órbita de cámara (sin lock). Con lock: flick para cambiar de objetivo. |
 | **Attack** | Click izquierdo (golpes) |
-| **LockOn** | Q / click stick derecho (fijar enemigo) |
+| **LockOn** | Q / click stick derecho (fijar / soltar). Con lock, un gesto de Look cambia de objetivo. |
 | **Dodge** | **Shift** (toque) / **B** (mando, `buttonEast`) |
 | **Heal** | **R** / **D-pad Up** (gasta 1 carga, 40 HP; no hace nada con vida llena o 0 cargas) |
 | **Pause** | **Escape** / **Start** (menú: Continuar, Configuración, Salir) |
@@ -194,7 +196,7 @@ En Play: haz **clic en la ventana Game** para que el teclado y el mouse lleguen 
 | **Camera / Setup Third Person In Open Scene** | Cámara orbital + input Look. |
 | **Combat / Setup Lock-On In Open Scene** | TargetTest, PlayerLockOn, retícula, referencias de cámara. |
 | **Combat / Setup Health And Sword In Open Scene** | Health en TargetTest, CombatConfig, barra de vida UI. |
-| **Boss / Place Immortal Demonic In Sandbox** | Importa el GLB, prefab a 2× altura del Arcángel, instancia en BossSandbox (conserva pose si ya hay uno). |
+| **Boss / Place Immortal Demonic In Sandbox** | Importa el GLB, prefab a 1.6× altura del Arcángel, instancia en BossSandbox (conserva pose si ya hay uno). |
 | **Boss / Rebuild Animator Controller** | Regenera `ImmortalDemonic.controller` (idle walk Alternate en loop + attack Alternate_full one-shot). |
 | **Boss / Wire Animator And Combat** | Controller, `BossCombatConfig`, Health, cápsula, LockOnTarget y BossAttack en prefab y escena **sin mover** la instancia. |
 | **Scenes / Open Collaborative Workspace** | Abre las cuatro escenas (aditivo). |

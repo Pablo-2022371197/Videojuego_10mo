@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Importa el GLB del jefe, crea un prefab al doble de altura del Arcángel
+/// Importa el GLB del jefe, crea un prefab a 1.6× la altura del Arcángel
 /// y lo coloca en BossSandbox sobre Spawn_Boss. También cablea animator y combate sin mover la instancia.
 /// Menú: Tools → Boss → Place Immortal Demonic In Sandbox / Wire Animator And Combat.
 /// </summary>
@@ -18,10 +18,10 @@ public static class BossSandboxSetup
     const string LevelScenePath = "Assets/Scenes/Level_Arena.unity";
     const string ConfigPath = "Assets/Data/BossCombatConfig.asset";
     const string BossObjectName = "ImmortalDemonic";
-    const float HeightMultiplier = 2f;
-    const float BodyCapsuleHeight = 4f;
-    const float BodyCapsuleRadius = 0.7f;
-    const float LockOnAimHeight = 2f;
+    const float HeightMultiplier = 1.6f;
+    const float BodyCapsuleHeight = 3.2f;
+    const float BodyCapsuleRadius = 0.56f;
+    const float LockOnAimHeight = 1.6f;
 
     /// <summary>
     /// Entrada del menú: crea o actualiza prefab e instancia (conserva pose si ya existe).
@@ -233,8 +233,8 @@ public static class BossSandboxSetup
         if (health == null)
             health = root.AddComponent<Health>();
         var healthSo = new SerializedObject(health);
-        healthSo.FindProperty("maxHealth").intValue = 100;
-        healthSo.FindProperty("destroyOnDeath").boolValue = false;
+        healthSo.FindProperty("maxHealth").intValue = 300;
+        healthSo.FindProperty("destroyOnDeath").boolValue = true;
         healthSo.ApplyModifiedPropertiesWithoutUndo();
 
         var lockOn = root.GetComponent<LockOnTarget>();

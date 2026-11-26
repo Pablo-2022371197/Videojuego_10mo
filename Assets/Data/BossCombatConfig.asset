@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21f1e6de2d55b9843ae12c081ccf2ee4, type: 3}
   m_Name: BossCombatConfig
   m_EditorClassIdentifier: Assembly-CSharp::BossCombatConfig
-  <Damage>k__BackingField: 18
+  <Damage>k__BackingField: 32
   <AttackRange>k__BackingField: 4
   <CooldownSeconds>k__BackingField: 1
   <HitboxStartNormalized>k__BackingField: 0.25

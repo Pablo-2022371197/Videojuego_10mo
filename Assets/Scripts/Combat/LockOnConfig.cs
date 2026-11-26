@@ -29,4 +29,40 @@ public sealed class LockOnConfig : ScriptableObject
 
     /// <summary>Reservado; no usado en lock souls.</summary>
     [field: SerializeField, Min(0)] public int BreakAngleGraceFrames { get; private set; } = 8;
+
+    /// <summary>
+    /// Recorrido de mouse (px) de un flick marcado para cambiar de objetivo.
+    /// Movimientos suaves por debajo no cuentan.
+    /// </summary>
+    [field: SerializeField, Min(1f)] public float SwitchMouseLookThreshold { get; private set; } = 50f;
+
+    /// <summary>Deflexión del stick derecho para un flick de cambio de objetivo.</summary>
+    [field: SerializeField, Range(0.1f, 1f)] public float SwitchStickLookThreshold { get; private set; } = 0.45f;
+
+    /// <summary>Hay que volver bajo este valor (stick) antes del siguiente salto.</summary>
+    [field: SerializeField, Range(0.05f, 0.4f)] public float SwitchLookDeadzone { get; private set; } = 0.2f;
+
+    /// <summary>Segundos mínimos entre dos cambios de objetivo.</summary>
+    [field: SerializeField, Min(0f)] public float SwitchCooldownSeconds { get; private set; } = 0.2f;
+
+    /// <summary>
+    /// Metros extra de distancia (vs el lock actual) que duplican el umbral de flick.
+    /// El más cercano sigue con el umbral base; el lejano en la misma dirección pide más gesto.
+    /// </summary>
+    [field: SerializeField, Min(1f)] public float SwitchFarTargetExtraMeters { get; private set; } = 5f;
+
+    /// <summary>Tope del multiplicador de umbral hacia un objetivo más lejano.</summary>
+    [field: SerializeField, Min(1f)] public float SwitchFarTargetMaxMultiplier { get; private set; } = 2.5f;
+
+    /// <summary>Distancia XZ para mostrar la barra overhead de un enemigo no-jefe.</summary>
+    [field: SerializeField, Min(0.5f)] public float OverheadHealthDistance { get; private set; } = 5f;
+
+    /// <summary>Metros por encima del punto de lock para la barra overhead.</summary>
+    [field: SerializeField, Min(0f)] public float OverheadBarWorldOffset { get; private set; } = 0.55f;
+
+    /// <summary>Duración del fade in/out de barras overhead (no jefe).</summary>
+    [field: SerializeField, Min(0.05f)] public float OverheadBarFadeSeconds { get; private set; } = 0.25f;
+
+    /// <summary>Duración del despliegue centro→lados de la barra de jefe.</summary>
+    [field: SerializeField, Min(0.05f)] public float BossBarRevealSeconds { get; private set; } = 0.35f;
 }

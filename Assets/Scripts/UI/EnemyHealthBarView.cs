@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Barra de vida roja arriba-centro con rastro blancuzco; visible en rango de lock-on, sin texto numérico.
+/// Barra de vida del jefe, arriba-centro. Se despliega desde el centro hacia los lados
+/// al entrar en rango de lock; se cierra al salir o al morir. Sin fade de alpha.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class EnemyHealthBarView : MonoBehaviour
@@ -15,11 +16,13 @@ public sealed class EnemyHealthBarView : MonoBehaviour
     HealthBarTrail trail = new HealthBarTrail();
 
     Graphic _trailGraphic;
+    RectTransform _rootRect;
+    float _reveal;
 
     static Sprite _uiSprite;
 
     /// <summary>
-    /// Crea la barra en el canvas de combate si no existe.
+    /// Crea la barra de jefe en el canvas de combate si no existe.
     /// </summary>
     public static EnemyHealthBarView EnsureInScene(PlayerLockOn lockOn, Health health)
     {
@@ -39,13 +42,15 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         var rootRect = barRoot.GetComponent<RectTransform>();
         rootRect.anchorMin = new Vector2(0.5f, 1f);
         rootRect.anchorMax = new Vector2(0.5f, 1f);
-        rootRect.pivot = new Vector2(0.5f, 1f);
-        rootRect.anchoredPosition = new Vector2(0f, -24f);
+        rootRect.pivot = new Vector2(0.5f, 0.5f);
+        rootRect.anchoredPosition = new Vector2(0f, -32f);
         rootRect.sizeDelta = new Vector2(320f, 16f);
+        rootRect.localScale = new Vector3(0f, 1f, 1f);
 
         var group = barRoot.AddComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;
+        group.alpha = 1f;
 
         var bgGo = new GameObject("Background", typeof(RectTransform));
         bgGo.transform.SetParent(barRoot.transform, false);
@@ -80,6 +85,7 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         view.trailRect = trailLayer;
         view.trail = trailLogic;
         view.canvasGroup = group;
+        view._rootRect = rootRect;
         view.Configure(lockOn, health);
         return view;
     }
@@ -141,6 +147,15 @@ public sealed class EnemyHealthBarView : MonoBehaviour
     /// </summary>
     void Awake()
     {
+        _rootRect = GetComponent<RectTransform>();
+        if (_rootRect != null)
+        {
+            _rootRect.pivot = new Vector2(0.5f, 0.5f);
+            var scale = _rootRect.localScale;
+            scale.x = 0f;
+            _rootRect.localScale = scale;
+        }
+
         if (fillRect == null)
         {
             var fill = transform.Find("Fill") as RectTransform;
@@ -150,6 +165,8 @@ public sealed class EnemyHealthBarView : MonoBehaviour
 
         if (canvasGroup == null)
             canvasGroup = GetComponent<CanvasGroup>();
+        if (canvasGroup != null)
+            canvasGroup.alpha = 1f;
 
         EnsureTrailLayer();
         ResolveReferences();
@@ -166,8 +183,12 @@ public sealed class EnemyHealthBarView : MonoBehaviour
                 playerLockOn = player.GetComponent<PlayerLockOn>();
         }
 
-        if (targetHealth == null && playerLockOn != null)
-            targetHealth = playerLockOn.TargetHealth;
+        if (playerLockOn != null)
+        {
+            var bossHealth = playerLockOn.BossHealthInLockRange;
+            if (bossHealth != targetHealth)
+                Configure(playerLockOn, bossHealth);
+        }
     }
 
     /// <summary>
@@ -193,31 +214,41 @@ public sealed class EnemyHealthBarView : MonoBehaviour
     }
 
     /// <summary>
-    /// Actualiza rastro y fill; oculta la barra fuera de rango. El rastro sigue animando oculta.
+    /// Actualiza rastro, fill y el despliegue horizontal. Alpha siempre 1.
     /// </summary>
     void LateUpdate()
     {
         ResolveReferences();
         EnsureTrailLayer();
 
-        if (playerLockOn != null)
+        if (_rootRect == null)
+            _rootRect = GetComponent<RectTransform>();
+
+        var show = targetHealth != null && targetHealth.IsAlive;
+        var duration = 0.35f;
+        if (playerLockOn != null && playerLockOn.LockOnSettings != null)
+            duration = playerLockOn.LockOnSettings.BossBarRevealSeconds;
+        if (duration < 0.01f)
+            duration = 0.01f;
+
+        var step = Time.deltaTime / duration;
+        if (show)
+            _reveal = Mathf.Min(1f, _reveal + step);
+        else
+            _reveal = Mathf.Max(0f, _reveal - step);
+
+        var eased = 1f - (1f - _reveal) * (1f - _reveal);
+        if (_rootRect != null)
+            _rootRect.localScale = new Vector3(eased, 1f, 1f);
+
+        if (canvasGroup != null)
         {
-            var latest = playerLockOn.TargetHealth;
-            if (latest != targetHealth)
-                Configure(playerLockOn, latest);
+            canvasGroup.alpha = 1f;
+            canvasGroup.blocksRaycasts = false;
         }
 
         if (fillRect == null)
             return;
-
-        var show = targetHealth != null && targetHealth.IsAlive
-            && playerLockOn != null && playerLockOn.IsInLockRange;
-
-        if (canvasGroup != null)
-        {
-            canvasGroup.alpha = show ? 1f : 0f;
-            canvasGroup.blocksRaycasts = false;
-        }
 
         var normalized = targetHealth != null ? Mathf.Clamp01(targetHealth.Normalized) : 0f;
         trail.Notify(normalized);
