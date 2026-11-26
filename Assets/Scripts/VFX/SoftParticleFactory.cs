@@ -184,6 +184,8 @@ public static class SoftParticleFactory
         var go = new GameObject(name);
         go.transform.SetParent(_host, false);
         var particles = go.AddComponent<ParticleSystem>();
+        // AddComponent lo deja en Play (playOnAwake); duration no se puede setear así.
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         SetupSystem(particles, blend, maxParticles, shapeType, shapeRadius);
         return particles;
     }
@@ -199,8 +201,8 @@ public static class SoftParticleFactory
         float shapeRadius)
     {
         var main = particles.main;
-        main.loop = false;
         main.playOnAwake = false;
+        main.loop = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.scalingMode = ParticleSystemScalingMode.Local;
         main.maxParticles = maxParticles;

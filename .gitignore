@@ -109,7 +109,8 @@ Desktop.ini
 ehthumbs.db
 $RECYCLE.BIN/
 
-# Datos de oclusión del demo del volcán: 136 MB, GitHub rechaza archivos de más de 100 MB.
-# Unity puede regenerarlos al hornear oclusión. El mapa se ve igual sin este archivo.
+# Datos de oclusión del volcán: el .asset puede pesar decenas de MB.
+# Unity puede regenerarlos al hornear oclusión. El .meta sí se versiona para conservar el GUID.
 /Assets/BK/PureNature_Volcano/Scenes/Volcano_Demo/OcclusionCullingData.asset
 /Assets/BK/PureNature_Volcano/Scenes/Volcano_Demo/OcclusionCullingData.asset.meta
+/Assets/Scenes/Volcan/OcclusionCullingData.asset

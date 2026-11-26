@@ -11,18 +11,19 @@ Assets/
 ├── Input/                    # InputSystem_Actions.inputactions (Move, Look, Attack, LockOn, …)
 ├── Prefabs/
 │   ├── Player/               # Archangel.prefab, PlayerCamera.prefab
-│   ├── Enemies/              # TargetDummy.prefab (cápsula de prueba)
+│   ├── Enemies/              # TargetDummy.prefab, ImmortalDemonic.prefab (jefe estático)
 │   ├── Items/                # DamagePad.prefab, HealGlow.prefab (props de mapa)
 │   └── TestCamera.prefab     # Cámara libre mapa/jefes (sin instanciar al jugador)
 ├── Scenes/
 │   ├── SampleScene.unity     # Bootstrap: luz, volume, AdditiveSceneLoader
 │   ├── PlayerSandbox.unity   # Dueño: jugador (prefabs Archangel + cámara)
 │   ├── Level_Arena.unity     # Dueño: mapa (suelo, props, spawns, dummy, DamagePad, HealGlow)
-│   └── BossSandbox.unity     # Dueño: jefes (vacía; colocar prefabs de boss aquí)
+│   └── BossSandbox.unity     # Dueño: jefes (ImmortalDemonic en Spawn_Boss)
 ├── Settings/                 # URP (PC/Mobile, volumes)
 ├── UI/                       # Placeholder de sprites/canvas (el código UI está en Scripts/UI)
 ├── personajes/protagonista/  # Modelo FBX, texturas, materiales, Archangel_Preview.controller
 │                             # No tocar source/ (dump del modelo)
+├── personajes/jefe/          # GLB del jefe + cuello negro rojizo (ImmortalDemonic_Mesh)
 └── Scripts/
     ├── Player/               # Input, movimiento, dodge, muerte, preview de animaciones
     ├── Combat/               # Ataque, hitbox, vida, lock-on, zona de daño, pickup de cura
@@ -180,6 +181,7 @@ En Play: haz **clic en la ventana Game** para que el teclado y el mouse lleguen 
 | **Camera / Setup Third Person In Open Scene** | Cámara orbital + input Look. |
 | **Combat / Setup Lock-On In Open Scene** | TargetTest, PlayerLockOn, retícula, referencias de cámara. |
 | **Combat / Setup Health And Sword In Open Scene** | Health en TargetTest, CombatConfig, barra de vida UI. |
+| **Boss / Place Immortal Demonic In Sandbox** | Importa el GLB, prefab a 2× altura del Arcángel, instancia en BossSandbox. |
 | **Scenes / Open Collaborative Workspace** | Abre las cuatro escenas (aditivo). |
 | **Scenes / Open Player Workspace** | PlayerSandbox + mapa + luz (sin jefes). |
 | **Scenes / Open Boss Workspace** | BossSandbox + mapa + luz (sin jugador). |
