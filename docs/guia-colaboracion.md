@@ -15,9 +15,9 @@ Roles:
 | `Assets/Scenes/SampleScene.unity` | todos (casi no se toca) | Luz, Volume, `AdditiveSceneLoader` |
 | `Assets/Scenes/PlayerSandbox.unity` | **jugador** | Instancia de Archangel + cámara |
 | `Assets/Scenes/Level_Arena.unity` | **mapa** | Suelo, Cube, dummy, spawns, `DamagePad`, `HealGlow` |
-| `Assets/Scenes/BossSandbox.unity` | **jefes** | Vacía al inicio; aquí van los bosses |
+| `Assets/Scenes/BossSandbox.unity` | **jefes** | Instancia de `ImmortalDemonic` (estático) |
 | `Assets/Prefabs/Player/` | **jugador** | `Archangel.prefab`, `PlayerCamera.prefab` |
-| `Assets/Prefabs/Enemies/` | **jefes** | `TargetDummy.prefab` y jefes nuevos |
+| `Assets/Prefabs/Enemies/` | **jefes** | `TargetDummy.prefab`, `ImmortalDemonic.prefab` |
 | `Assets/Prefabs/Items/` | **mapa** | `DamagePad.prefab` (10 HP/s) y `HealGlow.prefab` (3 cargas de cura, se consume) |
 | `Assets/Prefabs/TestCamera.prefab` | mapa y jefes | Cámara libre para revisar el nivel sin instanciar al jugador |
 | `Assets/Scripts/Player/` | **jugador** | Motor, dodge, input, muerte |
