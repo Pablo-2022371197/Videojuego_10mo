@@ -1,13 +1,13 @@
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Importa el GLB del jefe, crea un prefab estático al doble de altura del Arcángel
-/// y lo coloca en BossSandbox sobre Spawn_Boss.
-/// Menú: Tools → Boss → Place Immortal Demonic In Sandbox.
+/// Importa el GLB del jefe, crea un prefab al doble de altura del Arcángel
+/// y lo coloca en BossSandbox sobre Spawn_Boss. También cablea animator y combate sin mover la instancia.
+/// Menú: Tools → Boss → Place Immortal Demonic In Sandbox / Wire Animator And Combat.
 /// </summary>
 public static class BossSandboxSetup
 {
@@ -16,14 +16,24 @@ public static class BossSandboxSetup
     const string ArchangelPrefabPath = "Assets/Prefabs/Player/Archangel.prefab";
     const string BossScenePath = "Assets/Scenes/BossSandbox.unity";
     const string LevelScenePath = "Assets/Scenes/Level_Arena.unity";
+    const string ConfigPath = "Assets/Data/BossCombatConfig.asset";
     const string BossObjectName = "ImmortalDemonic";
     const float HeightMultiplier = 2f;
+    const float BodyCapsuleHeight = 4f;
+    const float BodyCapsuleRadius = 0.7f;
+    const float LockOnAimHeight = 2f;
 
     /// <summary>
-    /// Entrada del menú.
+    /// Entrada del menú: crea o actualiza prefab e instancia (conserva pose si ya existe).
     /// </summary>
     [MenuItem("Tools/Boss/Place Immortal Demonic In Sandbox")]
     public static void SetupFromMenu() => Setup();
+
+    /// <summary>
+    /// Controller, config, Health, cápsula y BossAttack en prefab y escena, sin mover la instancia.
+    /// </summary>
+    [MenuItem("Tools/Boss/Wire Animator And Combat")]
+    public static void WireFromMenu() => WireAnimatorAndCombat();
 
     /// <summary>
     /// Crea o actualiza el prefab y la instancia en BossSandbox. Pensado también para -executeMethod.
@@ -63,7 +73,7 @@ public static class BossSandboxSetup
             }
 
             var model = (GameObject)PrefabUtility.InstantiatePrefab(glb, tempRoot.transform);
-            StripPlayback(model);
+            StripLegacyAnimation(model);
             var modelHeight = MeasureHeight(model);
             if (modelHeight < 0.01f)
             {
@@ -79,6 +89,7 @@ public static class BossSandboxSetup
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
             SitOnGround(root);
+            WireCombat(root);
 
             DirectoryEnsure("Assets/Prefabs/Enemies");
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
@@ -157,16 +168,121 @@ public static class BossSandboxSetup
     }
 
     /// <summary>
-    /// Quita Animator/Animation para dejar el modelo en pose estática.
+    /// Asigna controller y combate al prefab y a la instancia de BossSandbox, sin cambiar su pose.
     /// </summary>
-    static void StripPlayback(GameObject go)
+    public static void WireAnimatorAndCombat()
     {
-        foreach (var animator in go.GetComponentsInChildren<Animator>(true))
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
         {
-            animator.runtimeAnimatorController = null;
-            animator.enabled = false;
+            Debug.LogWarning("BossSandboxSetup: skip wire while Play Mode is active.");
+            return;
         }
 
+        ImmortalDemonicControllerBuilder.Rebuild();
+        EnsureBossCombatConfig();
+
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        if (prefab == null)
+        {
+            Debug.LogError("BossSandboxSetup: falta " + PrefabPath + ". Ejecuta Tools/Boss/Place Immortal Demonic In Sandbox.");
+            return;
+        }
+
+        var contents = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            WireCombat(contents);
+            PrefabUtility.SaveAsPrefabAsset(contents, PrefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+
+        // No tocar la escena: la instancia conectada hereda el prefab y no se mueve.
+        Debug.Log("BossSandboxSetup: animator y combate cableados en " + PrefabPath + " (instancia sin mover).");
+    }
+
+    /// <summary>
+    /// Controller, cápsula, Health, LockOnTarget y BossAttack en la raíz. No toca transform.
+    /// </summary>
+    static void WireCombat(GameObject root)
+    {
+        if (root == null)
+            return;
+
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ImmortalDemonicControllerBuilder.ControllerPath);
+        if (controller == null)
+            controller = ImmortalDemonicControllerBuilder.Rebuild();
+
+        var config = EnsureBossCombatConfig();
+        var animator = root.GetComponentInChildren<Animator>(true);
+        if (animator != null)
+        {
+            animator.enabled = true;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.runtimeAnimatorController = controller;
+            var animatorSo = new SerializedObject(animator);
+            animatorSo.FindProperty("m_ApplyRootMotion").boolValue = false;
+            animatorSo.FindProperty("m_Enabled").boolValue = true;
+            animatorSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        var health = root.GetComponent<Health>();
+        if (health == null)
+            health = root.AddComponent<Health>();
+        var healthSo = new SerializedObject(health);
+        healthSo.FindProperty("maxHealth").intValue = 100;
+        healthSo.FindProperty("destroyOnDeath").boolValue = false;
+        healthSo.ApplyModifiedPropertiesWithoutUndo();
+
+        var lockOn = root.GetComponent<LockOnTarget>();
+        if (lockOn == null)
+            lockOn = root.AddComponent<LockOnTarget>();
+        var lockSo = new SerializedObject(lockOn);
+        lockSo.FindProperty("aimHeight").floatValue = LockOnAimHeight;
+        lockSo.ApplyModifiedPropertiesWithoutUndo();
+
+        var capsule = root.GetComponent<CapsuleCollider>();
+        if (capsule == null)
+            capsule = root.AddComponent<CapsuleCollider>();
+        capsule.isTrigger = false;
+        capsule.direction = 1;
+        capsule.height = BodyCapsuleHeight;
+        capsule.radius = BodyCapsuleRadius;
+        capsule.center = new Vector3(0f, BodyCapsuleHeight * 0.5f, 0f);
+
+        var attack = root.GetComponent<BossAttack>();
+        if (attack == null)
+            attack = root.AddComponent<BossAttack>();
+        var attackSo = new SerializedObject(attack);
+        attackSo.FindProperty("combatConfig").objectReferenceValue = config;
+        attackSo.FindProperty("animator").objectReferenceValue = animator;
+        attackSo.FindProperty("health").objectReferenceValue = health;
+        attackSo.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    /// <summary>
+    /// Crea <see cref="BossCombatConfig"/> en Assets/Data si no existe.
+    /// </summary>
+    static BossCombatConfig EnsureBossCombatConfig()
+    {
+        var existing = AssetDatabase.LoadAssetAtPath<BossCombatConfig>(ConfigPath);
+        if (existing != null)
+            return existing;
+
+        var asset = ScriptableObject.CreateInstance<BossCombatConfig>();
+        AssetDatabase.CreateAsset(asset, ConfigPath);
+        AssetDatabase.SaveAssets();
+        return asset;
+    }
+
+    /// <summary>
+    /// Apaga solo el componente Animation legado. El Animator se queda para idle/ataque.
+    /// </summary>
+    static void StripLegacyAnimation(GameObject go)
+    {
         foreach (var animation in go.GetComponentsInChildren<Animation>(true))
             animation.enabled = false;
     }

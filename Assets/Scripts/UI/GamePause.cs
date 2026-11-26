@@ -73,6 +73,7 @@ public sealed class GamePause : MonoBehaviour
     {
         _pauseAction?.Enable();
         PauseMenuView.EnsureInScene();
+        CombatDebugDrawer.EnsureInScene();
     }
 
     /// <summary>
@@ -139,7 +140,7 @@ public sealed class GamePause : MonoBehaviour
             return;
 
         IsPaused = false;
-        Time.timeScale = 1f;
+        GameSettings.ApplyGameplayTimeScale();
         EnableGameplayMaps();
         ApplyCursor(true);
         if (PauseMenuView.Instance != null)

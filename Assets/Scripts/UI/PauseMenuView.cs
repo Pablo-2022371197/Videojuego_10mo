@@ -7,12 +7,12 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 /// <summary>
-/// Menú de pausa construido en runtime: Continuar, Configuración (resolución y teclas) y Salir.
+/// Menú de pausa construido en runtime: Continuar, Configuración (resolución, teclas, hitboxes y velocidad) y Salir.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class PauseMenuView : MonoBehaviour
 {
-    const int MenuSortOrder = 100;
+    const int MenuSortOrder = 5000;
     const string PlayerMapName = "Player";
     const string MoveActionName = "Move";
     const string AttackActionName = "Attack";
@@ -45,6 +45,9 @@ public sealed class PauseMenuView : MonoBehaviour
     Text _rebindOverlayText;
     Dropdown _resolutionDropdown;
     Toggle _fullscreenToggle;
+    Toggle _hitboxDebugToggle;
+    Slider _timeScaleSlider;
+    Text _timeScaleValueLabel;
     Vector2Int[] _resolutions = Array.Empty<Vector2Int>();
     readonly List<RebindRow> _rebindRows = new List<RebindRow>();
     InputActionRebindingExtensions.RebindingOperation _rebindOperation;
@@ -69,6 +72,7 @@ public sealed class PauseMenuView : MonoBehaviour
         var canvasGo = new GameObject("PauseCanvas");
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.overrideSorting = true;
         canvas.sortingOrder = MenuSortOrder;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -130,11 +134,12 @@ public sealed class PauseMenuView : MonoBehaviour
     }
 
     /// <summary>
-    /// Limpia la instancia estática.
+    /// Limpia la instancia estática y el evento de hitboxes.
     /// </summary>
     void OnDestroy()
     {
         CancelRebind();
+        GameSettings.HitboxDebugChanged -= SyncHitboxDebugToggle;
         if (Instance == this)
             Instance = null;
     }
@@ -157,9 +162,10 @@ public sealed class PauseMenuView : MonoBehaviour
         CreateButton(_rootPanel.transform, "Configuración", ShowSettings);
         CreateButton(_rootPanel.transform, "Salir", () => GamePause.Instance?.Quit());
 
-        _settingsPanel = CreatePanel(transform, "SettingsPanel", new Vector2(560f, 760f));
+        _settingsPanel = CreatePanel(transform, "SettingsPanel", new Vector2(560f, 860f));
         var settingsLayout = _settingsPanel.AddComponent<VerticalLayoutGroup>();
         ConfigureLayout(settingsLayout, 14f, 10f);
+        _settingsPanel.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         CreateTitle(_settingsPanel.transform, "Configuración", 28);
         CreateLabel(_settingsPanel.transform, "Resolución", 18, FontStyle.Normal);
@@ -178,7 +184,15 @@ public sealed class PauseMenuView : MonoBehaviour
         AddRebindRow("Curar", HealActionName, null);
 
         CreateButton(_settingsPanel.transform, "Restablecer controles", ResetBindings);
+
+        CreateLabel(_settingsPanel.transform, "Depuración", 20, FontStyle.Bold);
+        _hitboxDebugToggle = CreateLabeledToggle(_settingsPanel.transform, "Mostrar hitboxes (F3)");
+        _hitboxDebugToggle.SetIsOnWithoutNotify(GameSettings.HitboxDebugEnabled);
+        _hitboxDebugToggle.onValueChanged.AddListener(GameSettings.SetHitboxDebugEnabled);
+        GameSettings.HitboxDebugChanged += SyncHitboxDebugToggle;
+        CreateTimeScaleSlider(_settingsPanel.transform);
         CreateButton(_settingsPanel.transform, "Volver", () => GamePause.Instance?.HandleBack());
+        _settingsPanel.SetActive(false);
 
         _rebindOverlay = CreateImage(transform, "RebindOverlay", new Color(0f, 0f, 0f, 0.72f)).gameObject;
         StretchFull(_rebindOverlay.GetComponent<RectTransform>());
@@ -263,6 +277,123 @@ public sealed class PauseMenuView : MonoBehaviour
         _resolutionDropdown.value = selected;
         _resolutionDropdown.RefreshShownValue();
         _fullscreenToggle.isOn = Screen.fullScreen;
+        if (_hitboxDebugToggle != null)
+            _hitboxDebugToggle.SetIsOnWithoutNotify(GameSettings.HitboxDebugEnabled);
+        RefreshTimeScaleSlider();
+    }
+
+    /// <summary>
+    /// Alinea el toggle de hitboxes si se cambió con F3.
+    /// </summary>
+    void SyncHitboxDebugToggle(bool enabled)
+    {
+        if (_hitboxDebugToggle == null || _hitboxDebugToggle.isOn == enabled)
+            return;
+
+        _hitboxDebugToggle.SetIsOnWithoutNotify(enabled);
+    }
+
+    /// <summary>
+    /// Slider de velocidad x0.25–x1 y etiqueta con el valor actual.
+    /// </summary>
+    void CreateTimeScaleSlider(Transform parent)
+    {
+        var header = CreateUIObject("TimeScaleHeader", parent);
+        header.AddComponent<LayoutElement>().preferredHeight = 32f;
+        var headerLayout = header.AddComponent<HorizontalLayoutGroup>();
+        headerLayout.spacing = 10f;
+        headerLayout.childAlignment = TextAnchor.MiddleLeft;
+        headerLayout.childForceExpandWidth = false;
+        headerLayout.childForceExpandHeight = true;
+        headerLayout.childControlWidth = true;
+        headerLayout.childControlHeight = true;
+
+        var nameText = CreateLabel(header.transform, "Velocidad", 18, FontStyle.Normal);
+        nameText.alignment = TextAnchor.MiddleLeft;
+        nameText.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+        _timeScaleValueLabel = CreateLabel(header.transform, FormatTimeScale(GameSettings.DebugTimeScale), 18, FontStyle.Bold);
+        _timeScaleValueLabel.alignment = TextAnchor.MiddleRight;
+        _timeScaleValueLabel.color = Accent;
+        _timeScaleValueLabel.GetComponent<LayoutElement>().preferredWidth = 72f;
+
+        var row = CreateUIObject("TimeScaleSlider", parent);
+        row.AddComponent<LayoutElement>().preferredHeight = 28f;
+        var background = row.AddComponent<Image>();
+        background.color = ButtonColor;
+
+        _timeScaleSlider = row.AddComponent<Slider>();
+        _timeScaleSlider.minValue = 0.25f;
+        _timeScaleSlider.maxValue = 1f;
+        _timeScaleSlider.wholeNumbers = false;
+        _timeScaleSlider.direction = Slider.Direction.LeftToRight;
+
+        var fillArea = CreateUIObject("Fill Area", row.transform);
+        StretchFull(fillArea.GetComponent<RectTransform>());
+        var fillAreaRect = fillArea.GetComponent<RectTransform>();
+        fillAreaRect.offsetMin = new Vector2(10f, 8f);
+        fillAreaRect.offsetMax = new Vector2(-10f, -8f);
+
+        var fill = CreateUIObject("Fill", fillArea.transform);
+        StretchFull(fill.GetComponent<RectTransform>());
+        var fillImage = fill.AddComponent<Image>();
+        fillImage.color = Accent;
+
+        var handleArea = CreateUIObject("Handle Slide Area", row.transform);
+        StretchFull(handleArea.GetComponent<RectTransform>());
+        var handleAreaRect = handleArea.GetComponent<RectTransform>();
+        handleAreaRect.offsetMin = new Vector2(10f, 0f);
+        handleAreaRect.offsetMax = new Vector2(-10f, 0f);
+
+        var handle = CreateUIObject("Handle", handleArea.transform);
+        var handleRect = handle.GetComponent<RectTransform>();
+        handleRect.sizeDelta = new Vector2(18f, 22f);
+        var handleImage = handle.AddComponent<Image>();
+        handleImage.color = Color.white;
+
+        _timeScaleSlider.fillRect = fill.GetComponent<RectTransform>();
+        _timeScaleSlider.handleRect = handleRect;
+        _timeScaleSlider.targetGraphic = handleImage;
+        _timeScaleSlider.SetValueWithoutNotify(GameSettings.DebugTimeScale);
+        _timeScaleSlider.onValueChanged.AddListener(OnTimeScaleSliderChanged);
+    }
+
+    /// <summary>
+    /// Alinea el slider con el valor guardado.
+    /// </summary>
+    void RefreshTimeScaleSlider()
+    {
+        if (_timeScaleSlider == null)
+            return;
+
+        _timeScaleSlider.SetValueWithoutNotify(GameSettings.DebugTimeScale);
+        if (_timeScaleValueLabel != null)
+            _timeScaleValueLabel.text = FormatTimeScale(GameSettings.DebugTimeScale);
+    }
+
+    /// <summary>
+    /// Recorta al paso 0.25 y guarda la velocidad de debug.
+    /// </summary>
+    void OnTimeScaleSliderChanged(float value)
+    {
+        GameSettings.SetDebugTimeScale(value);
+        var snapped = GameSettings.DebugTimeScale;
+        if (_timeScaleSlider != null && !Mathf.Approximately(_timeScaleSlider.value, snapped))
+            _timeScaleSlider.SetValueWithoutNotify(snapped);
+        if (_timeScaleValueLabel != null)
+            _timeScaleValueLabel.text = FormatTimeScale(snapped);
+    }
+
+    /// <summary>
+    /// Texto tipo x0.25 / x0.5 / x1.
+    /// </summary>
+    static string FormatTimeScale(float scale)
+    {
+        if (scale >= 0.99f)
+            return "x1";
+        if (Mathf.Approximately(scale, 0.5f))
+            return "x0.5";
+        return "x" + scale.ToString("0.00");
     }
 
     /// <summary>

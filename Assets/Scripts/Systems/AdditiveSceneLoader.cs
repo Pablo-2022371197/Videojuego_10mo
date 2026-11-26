@@ -47,6 +47,7 @@ public sealed class AdditiveSceneLoader : MonoBehaviour
 
         ApplyPlayerSpawn();
         GamePause.EnsureInScene();
+        CombatDebugDrawer.EnsureInScene();
     }
 
     /// <summary>

@@ -200,6 +200,13 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         ResolveReferences();
         EnsureTrailLayer();
 
+        if (playerLockOn != null)
+        {
+            var latest = playerLockOn.TargetHealth;
+            if (latest != targetHealth)
+                Configure(playerLockOn, latest);
+        }
+
         if (fillRect == null)
             return;
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -5,15 +6,33 @@ using UnityEngine;
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(CapsuleCollider))]
+[RequireComponent(typeof(DamageHitbox))]
 public sealed class SwordHitbox : MonoBehaviour
 {
+    /// <summary>
+    /// Token compartido: un swing con varias hojas solo inflige daño una vez.
+    /// </summary>
+    public sealed class SwingHitToken
+    {
+        /// <summary>True si este swing ya aplicó daño.</summary>
+        public bool HasHit;
+    }
+
     [SerializeField] CombatConfig config;
     [SerializeField] Transform ownerRoot;
+    [SerializeField] bool playerOnly;
+    [SerializeField] int damageOverride;
 
     CapsuleCollider _collider;
     int _swingId;
-    bool _hasHitThisSwing;
+    SwingHitToken _hitToken;
     bool _hasPlayedWallVfxThisSwing;
+
+    /// <summary>True mientras el collider de la hoja está encendido.</summary>
+    public bool IsHitboxActive => _collider != null && _collider.enabled;
+
+    /// <summary>Collider de daño de este golpe, o null si aún no hay Awake.</summary>
+    public CapsuleCollider HitboxCollider => _collider;
 
     /// <summary>
     /// Cachea el collider y lo deja apagado.
@@ -23,7 +42,11 @@ public sealed class SwordHitbox : MonoBehaviour
         _collider = GetComponent<CapsuleCollider>();
         _collider.isTrigger = true;
         EnsureHitboxRigidbody(gameObject);
-        if (ownerRoot == null)
+        if (GetComponent<DamageHitbox>() == null)
+            gameObject.AddComponent<DamageHitbox>();
+        if (_hitToken == null)
+            _hitToken = new SwingHitToken();
+        if (ownerRoot == null && !playerOnly)
         {
             var archangel = GameObject.Find("Archangel");
             if (archangel != null)
@@ -40,15 +63,28 @@ public sealed class SwordHitbox : MonoBehaviour
     {
         config = combatConfig;
         ownerRoot = owner;
+        playerOnly = false;
+    }
+
+    /// <summary>
+    /// Configura daño fijo y filtro de jugador (golpe del jefe).
+    /// </summary>
+    public void Configure(Transform owner, int damage, bool onlyPlayer)
+    {
+        ownerRoot = owner;
+        damageOverride = damage;
+        playerOnly = onlyPlayer;
+        config = null;
     }
 
     /// <summary>
     /// Nuevo golpe: reinicia el token para permitir un impacto.
     /// </summary>
-    public void BeginSwing(int swingId)
+    public void BeginSwing(int swingId, SwingHitToken sharedToken = null)
     {
         _swingId = swingId;
-        _hasHitThisSwing = false;
+        _hitToken = sharedToken != null ? sharedToken : new SwingHitToken();
+        _hitToken.HasHit = false;
         _hasPlayedWallVfxThisSwing = false;
     }
 
@@ -86,6 +122,9 @@ public sealed class SwordHitbox : MonoBehaviour
         if (_collider == null || !_collider.enabled || other == null || !IsEnemyCollider(other))
             return;
 
+        if (playerOnly && other.GetComponentInParent<PlayerMotor>() == null)
+            return;
+
         var health = other.GetComponentInParent<Health>();
         if (health != null && health.IsAlive)
         {
@@ -93,7 +132,8 @@ public sealed class SwordHitbox : MonoBehaviour
             return;
         }
 
-        TryHitWall(other);
+        if (!playerOnly)
+            TryHitWall(other);
     }
 
     /// <summary>
@@ -101,12 +141,13 @@ public sealed class SwordHitbox : MonoBehaviour
     /// </summary>
     void TryHitEnemy(Collider other, Health health)
     {
-        if (_hasHitThisSwing)
+        if (_hitToken != null && _hitToken.HasHit)
             return;
 
-        var damage = config != null ? config.Damage : 18;
+        var damage = damageOverride > 0 ? damageOverride : (config != null ? config.Damage : 18);
         health.TakeDamage(damage);
-        _hasHitThisSwing = true;
+        if (_hitToken != null)
+            _hitToken.HasHit = true;
 
         var point = other.ClosestPoint(transform.position);
         var away = point - other.bounds.center;
@@ -219,6 +260,98 @@ public sealed class SwordHitbox : MonoBehaviour
         var hitbox = hitboxGo.AddComponent<SwordHitbox>();
         hitbox.Configure(combatConfig, archangelRoot);
         return hitbox;
+    }
+
+    /// <summary>
+    /// Crea o reutiliza una hitbox por hueso <c>Bone_Weapon_L</c> / <c>Bone_Weapon_R</c>.
+    /// </summary>
+    public static SwordHitbox[] EnsureOnWeaponBones(Transform root, Transform ownerRoot, int damage)
+    {
+        var bones = FindWeaponBones(root);
+        if (bones.Length == 0)
+            Debug.LogWarning("SwordHitbox: no se encontraron huesos Bone_Weapon_L/R en " + root.name);
+
+        var results = new SwordHitbox[bones.Length];
+        for (var i = 0; i < bones.Length; i++)
+            results[i] = EnsureOnBone(bones[i], ownerRoot, damage, playerOnly: true);
+        return results;
+    }
+
+    /// <summary>
+    /// Capsule trigger hija del hueso, alineada hacia el hijo de la hoja si existe.
+    /// </summary>
+    public static SwordHitbox EnsureOnBone(Transform bone, Transform ownerRoot, int damage, bool playerOnly)
+    {
+        if (bone == null)
+            return null;
+
+        var existing = bone.GetComponentInChildren<SwordHitbox>(true);
+        if (existing != null)
+        {
+            existing.Configure(ownerRoot, damage, playerOnly);
+            return existing;
+        }
+
+        var hitboxGo = new GameObject("SwordHitbox");
+        hitboxGo.transform.SetParent(bone, false);
+        FitCapsuleAlongBone(hitboxGo.transform, bone);
+        EnsureHitboxRigidbody(hitboxGo);
+        var hitbox = hitboxGo.AddComponent<SwordHitbox>();
+        hitbox.Configure(ownerRoot, damage, playerOnly);
+        return hitbox;
+    }
+
+    /// <summary>
+    /// Huesos de arma izquierda y derecha del esqueleto del jefe.
+    /// </summary>
+    static Transform[] FindWeaponBones(Transform root)
+    {
+        var list = new List<Transform>(2);
+        var transforms = root.GetComponentsInChildren<Transform>(true);
+        for (var i = 0; i < transforms.Length; i++)
+        {
+            var name = transforms[i].name;
+            if (name.Contains("Bone_Weapon_L") || name.Contains("Bone_Weapon_R"))
+                list.Add(transforms[i]);
+        }
+
+        return list.ToArray();
+    }
+
+    /// <summary>
+    /// Capsule local del hueso al hijo (malla de arma) o a lo largo de +Y.
+    /// </summary>
+    static void FitCapsuleAlongBone(Transform hitboxTransform, Transform bone)
+    {
+        Vector3 tipLocal;
+        if (bone.childCount > 0)
+            tipLocal = hitboxTransform.InverseTransformPoint(bone.GetChild(0).position);
+        else
+            tipLocal = Vector3.up * 1.6f;
+
+        var length = tipLocal.magnitude;
+        if (length < 0.05f)
+        {
+            tipLocal = Vector3.up * 1.6f;
+            length = 1.6f;
+        }
+
+        var dir = tipLocal / length;
+        var capsule = hitboxTransform.gameObject.AddComponent<CapsuleCollider>();
+        capsule.isTrigger = true;
+        capsule.radius = Mathf.Max(0.03f, length * 0.12f);
+        capsule.height = Mathf.Max(capsule.radius * 2f, length);
+        capsule.center = dir * (length * 0.5f);
+
+        var absX = Mathf.Abs(dir.x);
+        var absY = Mathf.Abs(dir.y);
+        var absZ = Mathf.Abs(dir.z);
+        if (absY >= absX && absY >= absZ)
+            capsule.direction = 1;
+        else if (absX >= absZ)
+            capsule.direction = 0;
+        else
+            capsule.direction = 2;
     }
 
     static void EnsureHitboxRigidbody(GameObject hitboxGo)

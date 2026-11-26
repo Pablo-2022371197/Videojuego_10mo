@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Toggle de lock-on sobre un <see cref="LockOnTarget"/> asignado (TargetTest en la escena de prueba).
+/// Toggle de lock-on: al pulsar Q fija el <see cref="LockOnTarget"/> vivo más cercano en rango.
 /// Suelta lock al alejarse más allá de <see cref="LockOnConfig.BreakDistance"/>.
 /// </summary>
 [DisallowMultipleComponent]
@@ -32,15 +32,24 @@ public sealed class PlayerLockOn : MonoBehaviour
     /// <summary>Config de lock expuesto para la cámara (puede ser null).</summary>
     public LockOnConfig LockOnSettings => config;
 
-    /// <summary>Objetivo de prueba asignado en escena (TargetTest).</summary>
+    /// <summary>Objetivo de prueba asignado en escena (TargetTest). El lock usa el más cercano.</summary>
     public LockOnTarget AssignedTarget => lockOnTarget;
 
-    /// <summary>Vida del objetivo asignado (null si no hay componente).</summary>
-    public Health TargetHealth =>
-        lockOnTarget != null ? lockOnTarget.GetComponent<Health>() : null;
+    /// <summary>Vida del objetivo fijado, o del más cercano en rango si no hay lock.</summary>
+    public Health TargetHealth
+    {
+        get
+        {
+            var target = _currentTarget != null ? _currentTarget : FindNearestInRange();
+            return target != null ? target.GetComponent<Health>() : null;
+        }
+    }
 
-    /// <summary>True si el objetivo asignado está dentro del rango para fijar (barra de vida).</summary>
-    public bool IsInLockRange => IsTargetWithinLockRange(lockOnTarget);
+    /// <summary>True si hay un objetivo fijado en rango de ruptura, o alguno vivo dentro de MaxDistance.</summary>
+    public bool IsInLockRange =>
+        _currentTarget != null
+            ? IsWithinHorizontalDistance(_currentTarget, useBreakDistance: true)
+            : FindNearestInRange() != null;
 
     /// <summary>
     /// Resuelve referencias por defecto.
@@ -71,13 +80,7 @@ public sealed class PlayerLockOn : MonoBehaviour
 
         var cam = Camera.main;
         LockOnReticleView.EnsureInScene(this, cam);
-
-        if (lockOnTarget != null)
-        {
-            var health = lockOnTarget.GetComponent<Health>();
-            if (health != null)
-                EnemyHealthBarView.EnsureInScene(this, health);
-        }
+        EnemyHealthBarView.EnsureInScene(this, TargetHealth);
     }
 
     /// <summary>
@@ -116,10 +119,46 @@ public sealed class PlayerLockOn : MonoBehaviour
             return;
         }
 
-        if (!IsTargetWithinLockRange(lockOnTarget))
+        var nearest = FindNearestInRange();
+        if (nearest == null)
             return;
 
-        _currentTarget = lockOnTarget;
+        _currentTarget = nearest;
+    }
+
+    /// <summary>
+    /// <see cref="LockOnTarget"/> vivo más cercano en XZ, dentro de <see cref="LockOnConfig.MaxDistance"/>.
+    /// </summary>
+    LockOnTarget FindNearestInRange()
+    {
+        var maxDist = config != null ? config.MaxDistance : 15f;
+        var maxSqr = maxDist * maxDist;
+        var origin = transform.position;
+        LockOnTarget best = null;
+        var bestSqr = float.MaxValue;
+
+        var targets = FindObjectsByType<LockOnTarget>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (var i = 0; i < targets.Length; i++)
+        {
+            var target = targets[i];
+            if (target == null)
+                continue;
+
+            var targetHealth = target.GetComponent<Health>();
+            if (targetHealth != null && !targetHealth.IsAlive)
+                continue;
+
+            var toTarget = target.transform.position - origin;
+            toTarget.y = 0f;
+            var sqr = toTarget.sqrMagnitude;
+            if (sqr > maxSqr || sqr >= bestSqr)
+                continue;
+
+            bestSqr = sqr;
+            best = target;
+        }
+
+        return best;
     }
 
     /// <summary>

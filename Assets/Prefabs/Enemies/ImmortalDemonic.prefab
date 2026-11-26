@@ -9,6 +9,10 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 403897079379818815}
+  - component: {fileID: 1492931902351236565}
+  - component: {fileID: 8448025544806241184}
+  - component: {fileID: 1741699783611430044}
+  - component: {fileID: 3852949563511701290}
   m_Layer: 0
   m_Name: ImmortalDemonic
   m_TagString: Untagged
@@ -32,6 +36,71 @@ Transform:
   - {fileID: 525496131484650127}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1492931902351236565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 888260292479824600}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3f4a5b6c7d8499012aabbccddeeff09, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Health
+  maxHealth: 100
+  destroyOnDeath: 0
+--- !u!114 &8448025544806241184
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 888260292479824600}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2c3d4e5f6478990aabbccddeeff0123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LockOnTarget
+  aimHeight: 2
+--- !u!136 &1741699783611430044
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 888260292479824600}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.7
+  m_Height: 4
+  m_Direction: 1
+  m_Center: {x: 0, y: 2, z: 0}
+--- !u!114 &3852949563511701290
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 888260292479824600}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c25d1534db8fc0b4087581d63efd6b88, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BossAttack
+  combatConfig: {fileID: 11400000, guid: f2bfef74654968242aba8ccf8b5ec1a5, type: 2}
+  animator: {fileID: 5592976186623140546}
+  health: {fileID: 1492931902351236565}
 --- !u!1001 &8949282293793186369
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -42,8 +111,12 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -5644133064174452605, guid: 2936b38e69d998445809be214393021d, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: -5644133064174452605, guid: 2936b38e69d998445809be214393021d, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: a3c84bddd286457499277e4605f3f096, type: 2}
     - target: {fileID: 3627879312065449780, guid: 2936b38e69d998445809be214393021d, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -124,5 +197,10 @@ PrefabInstance:
 --- !u!4 &525496131484650127 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8897093224900880590, guid: 2936b38e69d998445809be214393021d, type: 3}
+  m_PrefabInstance: {fileID: 8949282293793186369}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &5592976186623140546 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: -5644133064174452605, guid: 2936b38e69d998445809be214393021d, type: 3}
   m_PrefabInstance: {fileID: 8949282293793186369}
   m_PrefabAsset: {fileID: 0}

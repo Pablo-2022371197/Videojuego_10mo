@@ -26,6 +26,7 @@ public sealed class LockOnReticleView : MonoBehaviour
         var canvasGo = new GameObject("LockOnCanvas");
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 0;
         canvasGo.AddComponent<CanvasScaler>();
         canvasGo.AddComponent<GraphicRaycaster>();
 
