@@ -20,12 +20,12 @@ RenderSettings:
   m_FogDensity: 0.002
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 1, g: 1, b: 1, a: 1}
+  m_AmbientSkyColor: {r: 0.28, g: 0.251451, b: 0.112, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 3
-  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
+  m_SubtractiveShadowColor: {r: 0.18, g: 0.02, b: 0.02, a: 1}
   m_SkyboxMaterial: {fileID: 2100000, guid: b897510ca4fc4b0694daf1d8cf7d3cea, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
@@ -93,7 +93,7 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 112000000, guid: 2568168ed4f140779e50593819379b40, type: 2}
+  m_LightingDataAsset: {fileID: 112000000, guid: df1622c8a6747ca4b802ddc3ffd3fddb, type: 2}
   m_LightingSettings: {fileID: 4890085278179872738, guid: 17635392ff144d99a20504506feff9c3, type: 2}
 --- !u!196 &4
 NavMeshSettings:
@@ -247999,6 +247999,114 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1829982636}
     - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.ctime0
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.ctime1
+      value: 65535
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.ctime2
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.ctime3
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.ctime4
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.ctime5
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.ctime6
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key0.b
+      value: 0.37254903
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key0.g
+      value: 0.53070736
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key0.r
+      value: 0.972549
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key1.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key1.r
+      value: 0.8352941
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key2.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key2.r
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key4.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key4.r
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key5.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key5.r
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key6.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.key6.r
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: ambientColorGradient.key0.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: ambientColorGradient.key0.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: ambientColorGradient.key0.r
+      value: 0.15035295
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: ambientColorGradient.key1.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: ambientColorGradient.key1.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: ambientColorGradient.key1.r
+      value: 0.15035295
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.m_ColorSpace
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
       propertyPath: scatteringColorGradient.key3.b
       value: 0
       objectReference: {fileID: 0}
@@ -248021,6 +248129,10 @@ PrefabInstance:
     - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
       propertyPath: scatteringColorGradient.key4.r
       value: 0.3207547
+      objectReference: {fileID: 0}
+    - target: {fileID: 5276194084423436495, guid: c4b5fa2cb5dc4721a396b51b7ad25eb7, type: 3}
+      propertyPath: sunColorGradient.m_NumColorKeys
+      value: 2
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -471182,7 +471294,7 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 0.42, g: 0.06, b: 0.04, a: 1}
+  m_Color: {r: 1, g: 0.8980392, b: 0.4, a: 1}
   m_Intensity: 1
   m_Range: 10
   m_SpotAngle: 30
@@ -471222,7 +471334,7 @@ Light:
     serializedVersion: 2
     m_Bits: 4294967295
   m_RenderingLayerMask: 1
-  m_Lightmapping: 4
+  m_Lightmapping: 1
   m_LightShadowCasterMode: 0
   m_AreaSize: {x: 1, y: 1}
   m_BounceIntensity: 1

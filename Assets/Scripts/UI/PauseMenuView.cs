@@ -39,7 +39,7 @@ public sealed class PauseMenuView : MonoBehaviour
     const string TipExtraShadows =
         "Sombras de luces puntuales (rayos, a resolución baja). Apagar da FPS; los destellos dejan de proyectar sombra.";
     const string TipSsao =
-        "Oscurece rincones. Pase de pantalla completa, muy caro; mejor apagado.";
+        "Oscurece rincones. Pase de pantalla completa, muy caro; mejor apagado. Al encenderlo el mundo se pone negro un momento para ocultar texturas rotas; el menú sigue visible.";
 
     /// <summary>True si el panel de configuración está visible.</summary>
     public bool IsSettingsOpen { get; private set; }

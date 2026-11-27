@@ -157,6 +157,7 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `SoftParticleFactory` | VFX | Bursts de billboard suave (cura, pickup, sangre, pared, dodge). |
 | `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen, gráficos URP (`settings.graphics.*`), overlay de hitboxes, velocidad de debug y overrides de Input System. |
 | `GraphicsQualityApplier` | Systems | Escribe render scale, AA y SSAO sobre el URP activo. Far clip fijo a 10000. Sombras dinámicas fijas a 50 m al frente. |
+| `SsaoWarmupOverlay` | Systems | Al encender SSAO cubre el 3D de negro ~1 s (no el menú de pausa) para ocultar el parpadeo de texturas. |
 | `LightningStrikeLight` | VFX | Sigue la partícula del rayo con una Point Light real. Sombras duras a resolución baja solo si el destello está visible a ≤50 m. |
 | `AdditiveSceneLoader` | Systems | En bootstrap: aplica settings, carga PlayerSandbox, Level_Arena y BossSandbox, crea la pausa y el overlay de debug. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |

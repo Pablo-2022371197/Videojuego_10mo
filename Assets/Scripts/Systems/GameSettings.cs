@@ -356,6 +356,9 @@ public static class GameSettings
     {
         state = SanitizeGraphics(state);
         SaveGraphics(state);
+        var enablingSsao = state.Ssao && !GraphicsQualityApplier.IsSsaoEnabled();
+        if (enablingSsao)
+            SsaoWarmupOverlay.CoverWorld();
         GraphicsQualityApplier.Apply(state);
     }
 

@@ -31,6 +31,34 @@ public static class GraphicsQualityApplier
         ApplyCameras(state);
     }
 
+    /// <summary>
+    /// True si alguna feature SSAO del renderer activo está encendida.
+    /// </summary>
+    public static bool IsSsaoEnabled()
+    {
+        var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+        if (urp == null)
+            return false;
+
+        var list = urp.rendererDataList;
+        for (var i = 0; i < list.Length; i++)
+        {
+            var data = list[i];
+            if (data == null || data.rendererFeatures == null)
+                continue;
+
+            var features = data.rendererFeatures;
+            for (var f = 0; f < features.Count; f++)
+            {
+                var feature = features[f];
+                if (feature != null && IsSsaoFeature(feature) && feature.isActive)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
     static void ApplyCameras(GraphicsSettingsState state)
     {
         var cameras = Camera.allCameras;
