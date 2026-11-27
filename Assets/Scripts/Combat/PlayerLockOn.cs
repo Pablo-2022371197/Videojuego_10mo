@@ -56,12 +56,12 @@ public sealed class PlayerLockOn : MonoBehaviour
         }
     }
 
-    /// <summary>Vida del jefe vivo en rango de lock, o null.</summary>
+    /// <summary>Vida del jefe vivo en rango de barra (BossHealthBarDistance), o null.</summary>
     public Health BossHealthInLockRange
     {
         get
         {
-            var boss = FindBossInLockRange();
+            var boss = FindBossInHealthBarRange();
             return boss != null ? boss.GetComponent<Health>() : null;
         }
     }
@@ -380,11 +380,11 @@ public sealed class PlayerLockOn : MonoBehaviour
     }
 
     /// <summary>
-    /// Jefe vivo dentro de MaxDistance, o null.
+    /// Jefe vivo dentro de BossHealthBarDistance, o null. No usa el rango de lock.
     /// </summary>
-    LockOnTarget FindBossInLockRange()
+    LockOnTarget FindBossInHealthBarRange()
     {
-        var maxDist = config != null ? config.MaxDistance : 15f;
+        var maxDist = config != null ? config.BossHealthBarDistance : 20f;
         var maxSqr = maxDist * maxDist;
         var origin = transform.position;
         var targets = FindObjectsByType<LockOnTarget>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);

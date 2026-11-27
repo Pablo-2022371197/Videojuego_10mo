@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: LockOnConfig
   m_EditorClassIdentifier: Assembly-CSharp::LockOnConfig
   <MaxDistance>k__BackingField: 15
+  <BossHealthBarDistance>k__BackingField: 20
   <BreakDistance>k__BackingField: 20
   <MaxAngleFromCameraForward>k__BackingField: 70
   <YawSmoothSpeed>k__BackingField: 10

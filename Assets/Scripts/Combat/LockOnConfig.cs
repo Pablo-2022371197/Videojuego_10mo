@@ -10,6 +10,9 @@ public sealed class LockOnConfig : ScriptableObject
     /// <summary>Distancia horizontal máxima para fijar objetivo.</summary>
     [field: SerializeField, Min(0f)] public float MaxDistance { get; private set; } = 15f;
 
+    /// <summary>Distancia horizontal para mostrar la barra de vida del jefe. El lock sigue usando MaxDistance.</summary>
+    [field: SerializeField, Min(0f)] public float BossHealthBarDistance { get; private set; } = 20f;
+
     /// <summary>Distancia horizontal a la que se suelta el lock automáticamente.</summary>
     [field: SerializeField, Min(0f)] public float BreakDistance { get; private set; } = 18f;
 

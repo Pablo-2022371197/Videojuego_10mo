@@ -51,7 +51,7 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 |--------|--------|-----|
 | `PlayerDefaultMovement.asset` | `MovementConfig` | Velocidad y giro del jugador. |
 | `ThirdPersonCameraConfig.asset` | `ThirdPersonCameraConfig` | Distancia, pivote, sensibilidad, límites de pitch. |
-| `LockOnConfig.asset` | `LockOnConfig` | Rango de lock, flick de cambio, barra overhead (5 m, fade), despliegue de barra de jefe y ancla de cámara (`ScreenAnchorNormalizedY`). |
+| `LockOnConfig.asset` | `LockOnConfig` | Rango de lock (15 m), barra de jefe (20 m), flick de cambio, barra overhead (5 m, fade) y ancla de cámara (`ScreenAnchorNormalizedY`). |
 | `CombatConfig.asset` | `CombatConfig` | Daño y ventana de hitbox del Arcángel en tiempo **normalizado del clip**. No retocar a ojo: están medidas contra su animación. |
 | `BossCombatConfig.asset` | `BossCombatConfig` | CloseAttack01/02/03 (valores afinados a mano), FarAttack01 (32 dmg, 10 m, hitbox 0.45–0.65), despegue y hang en el aire de Close03/Far01 (0–1 del clip) y banda de locomoción (hold 3.2 / approach 3.6 / retreat 2.2 m). |
 | `HealthBarTrailConfig.asset` | `HealthBarTrailConfig` | Hold, duración del recorte y color del rastro blancuzco de las barras de vida. |
@@ -93,7 +93,7 @@ Si Play carga al Arcángel, `TestFlyCamera` se apaga sola.
 
 ```text
 LockOnReticleView           → círculo blanco sobre AimWorldPoint del enemigo fijado
-EnemyHealthBarView          → barra de jefe arriba-centro; se despliega del centro a los lados al entrar en rango de lock
+EnemyHealthBarView          → barra de jefe arriba-centro; se despliega al entrar a 20 m (el lock sigue a 15 m)
 OverheadHealthBarView       → barra pequeña sobre la cabeza de enemigos no-jefe; 5 m o fijado; fade in/out
 PlayerHealthBarView         → barra roja esquina inferior izquierda + rastro blancuzco + contador de cargas
 PauseMenuView               → Esc: Continuar / Configuración / Salir (resolución, calidad gráfica, rebinds, hitboxes, velocidad)
@@ -140,7 +140,7 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `DamageZone` | Combat | Cuadrado rojo: 10 daño al entrar y cada segundo. Solo el jugador. Prefab `Prefabs/Items/DamagePad`. |
 | `HealPickup` | Combat | Brillo verde azulado: suma 3 cargas, burst teal y desaparece (no cura al recoger). Prefab `Prefabs/Items/HealGlow`. |
 | `PlayerLockOn` | Combat | Q fija el más cercano. Con lock, un gesto de Look cambia de objetivo: el cercano pesa más; el lejano alineado pide más flick. |
-| `LockOnConfig` | Combat | Distancias, flick de cambio, barra overhead (5 m, fade) y despliegue de barra de jefe (asset en `Data/`). |
+| `LockOnConfig` | Combat | Lock 15 m, barra de jefe 20 m, flick de cambio, barra overhead (5 m, fade) (asset en `Data/`). |
 | `LockOnTarget` | Combat | Punto de apuntado (`Aim Height`) para cámara y retícula. |
 | `CameraInputReader` | Camera | Acción **Look**. |
 | `ThirdPersonFollowCamera` | Camera | Posición/órbita; en lock coloca el objetivo a `ScreenAnchorNormalizedY`. `AddShake` para el slam del jefe. |
@@ -149,7 +149,7 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `LockOnReticleView` | UI | Sigue `AimWorldPoint` en pantalla. |
 | `HealthBarTrail` | UI | Rastro blancuzco de daño/cura; tiempos y color en `HealthBarTrailConfig`. |
 | `HealthBarTrailConfig` | UI | Hold, recorte y color del rastro (asset en `Data/`). |
-| `EnemyHealthBarView` | UI | Barra de jefe arriba; unfold centro→lados al entrar en rango de lock (~15 m). |
+| `EnemyHealthBarView` | UI | Barra de jefe arriba; unfold centro→lados al entrar a 20 m. El lock-on sigue a 15 m. |
 | `OverheadHealthBarView` | UI | Barra sobre la cabeza de no-jefes; visible a 5 m o si está fijado; fade in/out. |
 | `PlayerHealthBarView` | UI | Fill rojo del jugador + rastro blanco, ancla abajo-izquierda; contador de cargas encima. |
 | `GamePause` | UI | Escape / Start: `timeScale` 0, mapa UI, cursor libre. Se crea al cargar cualquier escena (Volcán incluido). Al reanudar usa la velocidad de debug. |

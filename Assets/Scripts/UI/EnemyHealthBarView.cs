@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Barra de vida del jefe, arriba-centro. Se despliega desde el centro hacia los lados
-/// al entrar en rango de lock; se cierra al salir o al morir. Sin fade de alpha.
+/// al entrar a BossHealthBarDistance (20 m); el lock-on sigue a 15 m. Sin fade de alpha.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class EnemyHealthBarView : MonoBehaviour
