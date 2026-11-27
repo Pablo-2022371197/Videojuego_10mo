@@ -27,6 +27,7 @@ public sealed class SwordHitbox : MonoBehaviour
     int _swingId;
     SwingHitToken _hitToken;
     bool _hasPlayedWallVfxThisSwing;
+    float _restRadius = -1f;
 
     /// <summary>True mientras el collider de la hoja está encendido.</summary>
     public bool IsHitboxActive => _collider != null && _collider.enabled;
@@ -102,6 +103,22 @@ public sealed class SwordHitbox : MonoBehaviour
         // Si ya estábamos dentro del dummy al encender, Enter no se dispara.
         if (active && !wasEnabled)
             TryHitOverlapping();
+    }
+
+    /// <summary>
+    /// Escala el radio de la cápsula respecto al ajuste de la hoja. 1 = ancho original.
+    /// </summary>
+    public void SetRadiusScale(float scale)
+    {
+        if (_collider == null)
+            _collider = GetComponent<CapsuleCollider>();
+        if (_collider == null)
+            return;
+
+        if (_restRadius < 0f)
+            _restRadius = _collider.radius;
+
+        _collider.radius = _restRadius * Mathf.Max(0.01f, scale);
     }
 
     /// <summary>

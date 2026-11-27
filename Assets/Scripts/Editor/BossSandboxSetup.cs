@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Importa el GLB del jefe, crea un prefab a 1.6× la altura del Arcángel
@@ -18,10 +19,14 @@ public static class BossSandboxSetup
     const string LevelScenePath = "Assets/Scenes/Level_Arena.unity";
     const string ConfigPath = "Assets/Data/BossCombatConfig.asset";
     const string BossObjectName = "ImmortalDemonic";
+    const string ChasePadName = "BossChasePad";
     const float HeightMultiplier = 1.6f;
     const float BodyCapsuleHeight = 3.2f;
     const float BodyCapsuleRadius = 0.56f;
     const float LockOnAimHeight = 1.6f;
+    const float ChasePadForwardOffset = 2.2f;
+    const float ChasePadWidth = 1.6f;
+    const float ChasePadHeight = 0.08f;
 
     /// <summary>
     /// Entrada del menú: crea o actualiza prefab e instancia (conserva pose si ya existe).
@@ -163,6 +168,7 @@ public static class BossSandboxSetup
         instance.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
         if (!keepExistingPose)
             SitOnGround(instance);
+        EnsureChasePad(bossScene, instance);
         EditorSceneManager.MarkSceneDirty(bossScene);
         EditorSceneManager.SaveScene(bossScene);
     }
@@ -199,8 +205,23 @@ public static class BossSandboxSetup
             PrefabUtility.UnloadPrefabContents(contents);
         }
 
-        // No tocar la escena: la instancia conectada hereda el prefab y no se mueve.
-        Debug.Log("BossSandboxSetup: animator y combate cableados en " + PrefabPath + " (instancia sin mover).");
+        var bossScene = EditorSceneManager.OpenScene(BossScenePath, OpenSceneMode.Additive);
+        GameObject bossInstance = null;
+        foreach (var root in bossScene.GetRootGameObjects())
+        {
+            if (root.name == BossObjectName)
+            {
+                bossInstance = root;
+                break;
+            }
+        }
+
+        if (bossInstance != null)
+            EnsureChasePad(bossScene, bossInstance);
+
+        EditorSceneManager.MarkSceneDirty(bossScene);
+        EditorSceneManager.SaveScene(bossScene);
+        Debug.Log("BossSandboxSetup: animator, combate y pad de chase cableados (instancia del jefe sin mover).");
     }
 
     /// <summary>
@@ -253,6 +274,24 @@ public static class BossSandboxSetup
         capsule.radius = BodyCapsuleRadius;
         capsule.center = new Vector3(0f, BodyCapsuleHeight * 0.5f, 0f);
 
+        var body = root.GetComponent<Rigidbody>();
+        if (body == null)
+            body = root.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.useGravity = false;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.constraints = RigidbodyConstraints.FreezeRotation;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+        var motor = root.GetComponent<BossMotor>();
+        if (motor == null)
+            motor = root.AddComponent<BossMotor>();
+        var motorSo = new SerializedObject(motor);
+        motorSo.FindProperty("combatConfig").objectReferenceValue = config;
+        motorSo.FindProperty("animator").objectReferenceValue = animator;
+        motorSo.FindProperty("health").objectReferenceValue = health;
+        motorSo.ApplyModifiedPropertiesWithoutUndo();
+
         var attack = root.GetComponent<BossAttack>();
         if (attack == null)
             attack = root.AddComponent<BossAttack>();
@@ -260,7 +299,67 @@ public static class BossSandboxSetup
         attackSo.FindProperty("combatConfig").objectReferenceValue = config;
         attackSo.FindProperty("animator").objectReferenceValue = animator;
         attackSo.FindProperty("health").objectReferenceValue = health;
+        attackSo.FindProperty("motor").objectReferenceValue = motor;
         attackSo.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    /// <summary>
+    /// Cubo de chase 1.6 m, 2.2 m delante del jefe, en BossSandbox (no hijo del jefe).
+    /// </summary>
+    static void EnsureChasePad(Scene bossScene, GameObject boss)
+    {
+        if (!bossScene.IsValid() || !bossScene.isLoaded || boss == null)
+            return;
+
+        GameObject pad = null;
+        foreach (var root in bossScene.GetRootGameObjects())
+        {
+            if (root.name == ChasePadName)
+            {
+                pad = root;
+                break;
+            }
+        }
+
+        if (pad == null)
+        {
+            pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pad.name = ChasePadName;
+            SceneManager.MoveGameObjectToScene(pad, bossScene);
+        }
+
+        var forward = boss.transform.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 0.0001f)
+            forward = Vector3.back;
+        forward.Normalize();
+
+        var padPos = boss.transform.position + forward * ChasePadForwardOffset;
+        padPos.y = ChasePadHeight * 0.5f;
+        pad.transform.SetPositionAndRotation(padPos, Quaternion.identity);
+        pad.transform.localScale = new Vector3(ChasePadWidth, ChasePadHeight, ChasePadWidth);
+
+        var meshCollider = pad.GetComponent<MeshCollider>();
+        if (meshCollider != null)
+            Object.DestroyImmediate(meshCollider);
+
+        var box = pad.GetComponent<BoxCollider>();
+        if (box == null)
+            box = pad.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        var lossy = pad.transform.lossyScale;
+        var worldHeight = 2f;
+        var localHeight = lossy.y > 0.0001f ? worldHeight / lossy.y : worldHeight;
+        box.size = new Vector3(1f, localHeight, 1f);
+        box.center = new Vector3(0f, localHeight * 0.5f, 0f);
+
+        var chase = pad.GetComponent<BossChasePad>();
+        if (chase == null)
+            chase = pad.AddComponent<BossChasePad>();
+
+        var chaseSo = new SerializedObject(chase);
+        chaseSo.FindProperty("boss").objectReferenceValue = boss.GetComponent<BossAttack>();
+        chaseSo.ApplyModifiedPropertiesWithoutUndo();
     }
 
     /// <summary>

@@ -26,7 +26,26 @@ MonoBehaviour:
     hitboxEndNormalized: 0.65
   closeAttack03:
     damage: 42
-    attackRange: 3
+    attackRange: 2.5
     cooldownSeconds: 1.5
     hitboxStartNormalized: 0.62
     hitboxEndNormalized: 0.68
+  closeAttack03AirRiseStartNormalized: 0.55
+  closeAttack03AirHangNormalized: 0.55
+  closeAttack03ShakeAmplitude: 0.28
+  closeAttack03ShakeDuration: 0.4
+  closeAttack03ShakeFrequency: 14
+  farAttack01:
+    damage: 32
+    attackRange: 10
+    cooldownSeconds: 1
+    hitboxStartNormalized: 0.45
+    hitboxEndNormalized: 0.65
+  farAttack01AirRiseStartNormalized: 0
+  farAttack01AirHangNormalized: 0.45
+  holdDistance: 3.2
+  approachBeyond: 3.6
+  retreatBelow: 2.2
+  walkSpeed: 2.8
+  retreatSpeed: 2
+  yawDegreesPerSecond: 180

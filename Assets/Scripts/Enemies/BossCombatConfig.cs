@@ -39,10 +39,29 @@ public sealed class BossAttackMove
 
     /// <summary>Fin de la ventana de daño (0–1 del clip).</summary>
     public float HitboxEndNormalized => hitboxEndNormalized;
+
+    /// <summary>
+    /// Alta con los valores de este golpe (FarAttack01 no comparte los del close).
+    /// </summary>
+    public BossAttackMove()
+    {
+    }
+
+    /// <summary>
+    /// Alta con daño, rango, cooldown y ventana ya rellenos.
+    /// </summary>
+    public BossAttackMove(int damage, float attackRange, float cooldownSeconds, float hitboxStartNormalized, float hitboxEndNormalized)
+    {
+        this.damage = damage;
+        this.attackRange = attackRange;
+        this.cooldownSeconds = cooldownSeconds;
+        this.hitboxStartNormalized = hitboxStartNormalized;
+        this.hitboxEndNormalized = hitboxEndNormalized;
+    }
 }
 
 /// <summary>
-/// Ataques del jefe, cada uno con su clip y sus valores.
+/// Ataques y locomoción del jefe. Cada golpe tiene su clip y sus valores.
 /// Crear: menú Assets → Create → Config → Boss Combat.
 /// </summary>
 [CreateAssetMenu(fileName = "BossCombatConfig", menuName = "Config/Boss Combat")]
@@ -63,6 +82,50 @@ public sealed class BossCombatConfig : ScriptableObject
     [Tooltip("Clip: Armature_Spell A Alternate_full. Afinar hitbox con F3; no copiar la ventana del 01.")]
     [SerializeField] BossAttackMove closeAttack03 = new BossAttackMove();
 
+    [Tooltip("Fracción del clip en la que empieza a elevarse. 0 = despega al inicio del golpe.")]
+    [SerializeField, Range(0f, 1f)] float closeAttack03AirRiseStartNormalized = 0f;
+
+    [Tooltip("Fracción del clip en el pico antes de bajar. 0 = cae en cuanto llega arriba. El impacto sigue en Hitbox Start.")]
+    [SerializeField, Range(0f, 1f)] float closeAttack03AirHangNormalized = 0f;
+
+    [Tooltip("Desplazamiento de cámara al aterrizar, en metros. 0.1 casi no se ve; 0.25–0.4 se siente.")]
+    [SerializeField, Range(0f, 0.8f)] float closeAttack03ShakeAmplitude = 0.28f;
+
+    [Tooltip("Segundos que dura la sacudida.")]
+    [SerializeField, Range(0.05f, 1.2f)] float closeAttack03ShakeDuration = 0.4f;
+
+    [Tooltip("Oscilaciones por segundo. Más bajo = temblor más legible.")]
+    [SerializeField, Range(4f, 40f)] float closeAttack03ShakeFrequency = 14f;
+
+    [Header("Far Attack 01")]
+    [Tooltip("Clip: Armature_Attack Alternate 01_full. Solo con chase, fuera de close y dentro de 10 m.")]
+    [SerializeField] BossAttackMove farAttack01 = new BossAttackMove(32, 10f, 1f, 0.45f, 0.65f);
+
+    [Tooltip("Fracción del clip en la que empieza a elevarse. 0 = despega al inicio del golpe.")]
+    [SerializeField, Range(0f, 1f)] float farAttack01AirRiseStartNormalized = 0f;
+
+    [Tooltip("Fracción del clip en el pico antes de bucear. 0 = bucea en cuanto llega arriba. El aterrizaje sigue en Hitbox Start.")]
+    [SerializeField, Range(0f, 1f)] float farAttack01AirHangNormalized = 0f;
+
+    [Header("Locomotion")]
+    [Tooltip("Distancia XZ a la que deja de acercarse o alejarse (banda de hold).")]
+    [SerializeField, Min(0.5f)] float holdDistance = 3.2f;
+
+    [Tooltip("Por encima de esto camina hacia el jugador (histéresis respecto a hold).")]
+    [SerializeField, Min(0.5f)] float approachBeyond = 3.6f;
+
+    [Tooltip("Por debajo de esto retrocede mirando al jugador.")]
+    [SerializeField, Min(0.5f)] float retreatBelow = 2.2f;
+
+    [Tooltip("Velocidad XZ al avanzar.")]
+    [SerializeField, Min(0.1f)] float walkSpeed = 2.8f;
+
+    [Tooltip("Velocidad XZ al retroceder.")]
+    [SerializeField, Min(0.1f)] float retreatSpeed = 2f;
+
+    [Tooltip("Giro hacia el jugador, grados por segundo.")]
+    [SerializeField, Min(1f)] float yawDegreesPerSecond = 180f;
+
     /// <summary>Golpe cercano 01 (Attack Alternate_full).</summary>
     public BossAttackMove CloseAttack01 => closeAttack01;
 
@@ -71,6 +134,48 @@ public sealed class BossCombatConfig : ScriptableObject
 
     /// <summary>Golpe cercano 03 (Spell A Alternate_full).</summary>
     public BossAttackMove CloseAttack03 => closeAttack03;
+
+    /// <summary>Instante del clip en que CloseAttack03 empieza a elevarse.</summary>
+    public float CloseAttack03AirRiseStartNormalized => closeAttack03AirRiseStartNormalized;
+
+    /// <summary>Tiempo en el pico de CloseAttack03, en fracción del clip, antes de bajar.</summary>
+    public float CloseAttack03AirHangNormalized => closeAttack03AirHangNormalized;
+
+    /// <summary>Amplitud de la sacudida de cámara al slam, en metros.</summary>
+    public float CloseAttack03ShakeAmplitude => closeAttack03ShakeAmplitude;
+
+    /// <summary>Duración de la sacudida de cámara, en segundos.</summary>
+    public float CloseAttack03ShakeDuration => closeAttack03ShakeDuration;
+
+    /// <summary>Frecuencia de la sacudida, en hertz.</summary>
+    public float CloseAttack03ShakeFrequency => closeAttack03ShakeFrequency;
+
+    /// <summary>Golpe lejano 01 (mismo clip que CloseAttack02; arco scripted).</summary>
+    public BossAttackMove FarAttack01 => farAttack01;
+
+    /// <summary>Instante del clip en que FarAttack01 empieza a elevarse.</summary>
+    public float FarAttack01AirRiseStartNormalized => farAttack01AirRiseStartNormalized;
+
+    /// <summary>Tiempo en el pico de FarAttack01, en fracción del clip, antes de bucear.</summary>
+    public float FarAttack01AirHangNormalized => farAttack01AirHangNormalized;
+
+    /// <summary>Distancia XZ de hold (idle) tras acercarse o alejarse.</summary>
+    public float HoldDistance => holdDistance;
+
+    /// <summary>Empieza a avanzar si el jugador está más lejos.</summary>
+    public float ApproachBeyond => approachBeyond;
+
+    /// <summary>Empieza a retroceder si el jugador está más cerca.</summary>
+    public float RetreatBelow => retreatBelow;
+
+    /// <summary>Velocidad al caminar hacia el jugador.</summary>
+    public float WalkSpeed => walkSpeed;
+
+    /// <summary>Velocidad al alejarse del jugador.</summary>
+    public float RetreatSpeed => retreatSpeed;
+
+    /// <summary>Velocidad de yaw hacia el jugador.</summary>
+    public float YawDegreesPerSecond => yawDegreesPerSecond;
 
     /// <summary>
     /// Golpe cercano por índice (0 = 01, 1 = 02, 2 = 03), o null si no existe.
@@ -83,6 +188,27 @@ public sealed class BossCombatConfig : ScriptableObject
             case 1: return closeAttack02;
             case 2: return closeAttack03;
             default: return null;
+        }
+    }
+
+    /// <summary>
+    /// El mayor rango XZ de los CloseAttack (umbral para poder elegir FarAttack01).
+    /// </summary>
+    public float MaxCloseAttackRange
+    {
+        get
+        {
+            var max = 0f;
+            for (var i = 0; i < CloseAttackCount; i++)
+            {
+                var move = GetCloseAttack(i);
+                if (move == null)
+                    continue;
+                if (move.AttackRange > max)
+                    max = move.AttackRange;
+            }
+
+            return max;
         }
     }
 }

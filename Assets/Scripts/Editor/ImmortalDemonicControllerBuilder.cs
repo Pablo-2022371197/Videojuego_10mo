@@ -6,7 +6,7 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 /// <summary>
-/// Genera ImmortalDemonic.controller: idle (walk Alternate) y CloseAttack01/02/03 one-shot de vuelta a idle.
+/// Genera ImmortalDemonic.controller: Idle / WalkBack / WalkForward y CloseAttack01/02/03 + FarAttack01.
 /// Menú: Tools → Boss → Rebuild Animator Controller.
 /// </summary>
 public static class ImmortalDemonicControllerBuilder
@@ -37,7 +37,7 @@ public static class ImmortalDemonicControllerBuilder
     }
 
     /// <summary>
-    /// Borra y recrea el controller: Idle en loop y tres CloseAttack one-shot con vuelta a idle (0.15 s).
+    /// Borra y recrea el controller: locomoción en loop y ataques one-shot con vuelta a idle (0.15 s).
     /// </summary>
     public static AnimatorController Rebuild()
     {
@@ -46,14 +46,20 @@ public static class ImmortalDemonicControllerBuilder
             .Where(c => !c.name.StartsWith("__preview__"))
             .ToArray();
 
-        var idleClip = PickClip(clips, preferWithout01: true, "walk", "Alternate");
+        var idleClip = PickClip(clips, preferWithout01: true, "Stand Work");
+        var walkBack = PickClip(clips, preferWithout01: true, "Stand Alternate");
+        var walkForward = PickClip(clips, preferWithout01: true, "walk", "Alternate");
         var close01 = PickClip(clips, preferWithout01: true, "attack", "Alternate_full");
         var close02 = PickClip(clips, preferWithout01: false, "attack", "Alternate 01");
         var close03 = PickClip(clips, preferWithout01: true, "Spell A Alternate");
 
-        if (idleClip == null)
+        if (idleClip == null || walkBack == null || walkForward == null)
         {
-            Debug.LogError("ImmortalDemonicControllerBuilder: no hay clip idle (walk + Alternate) en " + GlbPath);
+            Debug.LogError(
+                "ImmortalDemonicControllerBuilder: faltan clips de locomoción en " + GlbPath +
+                " idle=" + ClipName(idleClip) +
+                " WalkBack=" + ClipName(walkBack) +
+                " WalkForward=" + ClipName(walkForward));
             return null;
         }
 
@@ -61,40 +67,70 @@ public static class ImmortalDemonicControllerBuilder
         {
             Debug.LogError(
                 "ImmortalDemonicControllerBuilder: faltan clips de CloseAttack en " + GlbPath +
-                " 01=" + (close01 != null ? close01.name : "null") +
-                " 02=" + (close02 != null ? close02.name : "null") +
-                " 03=" + (close03 != null ? close03.name : "null"));
+                " 01=" + ClipName(close01) +
+                " 02=" + ClipName(close02) +
+                " 03=" + ClipName(close03));
             return null;
         }
 
         SetLoop(idleClip, true);
+        SetLoop(walkBack, true);
+        SetLoop(walkForward, true);
         SetLoop(close01, false);
         SetLoop(close02, false);
         SetLoop(close03, false);
 
-        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null)
-            AssetDatabase.DeleteAsset(ControllerPath);
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        if (controller == null)
+            controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+        else
+            ClearStateMachine(controller.layers[0].stateMachine);
 
-        var controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
         var sm = controller.layers[0].stateMachine;
 
         var idleState = sm.AddState(BossAttack.IdleStateName, new Vector3(200f, 0f, 0f));
         idleState.motion = idleClip;
         sm.defaultState = idleState;
 
+        var walkBackState = sm.AddState(BossMotor.WalkBackStateName, new Vector3(0f, 80f, 0f));
+        walkBackState.motion = walkBack;
+
+        var walkForwardState = sm.AddState(BossMotor.WalkForwardStateName, new Vector3(400f, 0f, 0f));
+        walkForwardState.motion = walkForward;
+
         AddAttackState(sm, idleState, BossAttack.CloseAttack01StateName, close01, new Vector3(200f, 80f, 0f));
         AddAttackState(sm, idleState, BossAttack.CloseAttack02StateName, close02, new Vector3(200f, 160f, 0f));
         AddAttackState(sm, idleState, BossAttack.CloseAttack03StateName, close03, new Vector3(200f, 240f, 0f));
+        AddAttackState(sm, idleState, BossAttack.FarAttack01StateName, close02, new Vector3(400f, 160f, 0f));
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
         Debug.Log(
             "ImmortalDemonicControllerBuilder: " + ControllerPath +
             " idle='" + idleClip.name +
+            "' WalkBack='" + walkBack.name +
+            "' WalkForward='" + walkForward.name +
             "' CloseAttack01='" + close01.name +
             "' CloseAttack02='" + close02.name +
-            "' CloseAttack03='" + close03.name + "'.");
+            "' CloseAttack03='" + close03.name +
+            "' FarAttack01='" + close02.name + "'.");
         return controller;
+    }
+
+    /// <summary>
+    /// Quita estados y transiciones Any para rellenar el controller sin cambiar el GUID.
+    /// </summary>
+    static void ClearStateMachine(AnimatorStateMachine stateMachine)
+    {
+        var any = stateMachine.anyStateTransitions;
+        for (var i = any.Length - 1; i >= 0; i--)
+            stateMachine.RemoveAnyStateTransition(any[i]);
+
+        var states = stateMachine.states;
+        for (var i = states.Length - 1; i >= 0; i--)
+            stateMachine.RemoveState(states[i].state);
+
+        stateMachine.defaultState = null;
     }
 
     /// <summary>
@@ -128,6 +164,11 @@ public static class ImmortalDemonicControllerBuilder
         AnimationUtility.SetAnimationClipSettings(clip, settings);
         EditorUtility.SetDirty(clip);
     }
+
+    /// <summary>
+    /// Nombre del clip o "null".
+    /// </summary>
+    static string ClipName(AnimationClip clip) => clip != null ? clip.name : "null";
 
     /// <summary>
     /// Elige el clip cuyos tokens aparecen en el nombre. Prefiere el que no contiene "01" si se pide.

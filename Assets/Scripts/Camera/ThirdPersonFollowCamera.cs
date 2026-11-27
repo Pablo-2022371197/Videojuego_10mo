@@ -16,6 +16,10 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
 
     float _yaw;
     float _pitch;
+    float _shakeTime;
+    float _shakeDuration;
+    float _shakeAmplitude;
+    float _shakeFrequency;
 
     Camera _camera;
 
@@ -95,6 +99,40 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
         var offset = rotation * new Vector3(0f, 0f, -distance);
 
         transform.SetPositionAndRotation(pivot + offset, rotation);
+        ApplyShakeOffset();
+    }
+
+    /// <summary>
+    /// Impulso de cámara (slam del jefe). Amplitud en metros, duración en segundos, frecuencia en Hz.
+    /// </summary>
+    public void AddShake(float amplitude, float duration, float frequency = 14f)
+    {
+        _shakeAmplitude = Mathf.Max(0f, amplitude);
+        _shakeDuration = Mathf.Max(0.01f, duration);
+        _shakeFrequency = Mathf.Max(0.1f, frequency);
+        _shakeTime = _shakeDuration;
+    }
+
+    /// <summary>
+    /// Offset seno amortiguado sobre la órbita ya calculada. No es post-proceso.
+    /// </summary>
+    void ApplyShakeOffset()
+    {
+        if (_shakeTime <= 0f || GamePause.IsPaused)
+            return;
+
+        _shakeTime -= Time.deltaTime;
+        if (_shakeTime < 0f)
+            _shakeTime = 0f;
+
+        var damper = _shakeDuration > 0.0001f ? _shakeTime / _shakeDuration : 0f;
+        var omega = _shakeFrequency * (Mathf.PI * 2f);
+        var t = Time.time;
+        var shake = new Vector3(
+            Mathf.Sin(t * omega),
+            Mathf.Sin(t * omega * 1.17f + 1.3f),
+            Mathf.Sin(t * omega * 0.91f + 2.1f));
+        transform.position += shake * (_shakeAmplitude * damper);
     }
 
     /// <summary>

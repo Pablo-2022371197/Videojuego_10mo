@@ -11,7 +11,7 @@ Assets/
 ├── Input/                    # InputSystem_Actions.inputactions (Move, Look, Attack, LockOn, …)
 ├── Prefabs/
 │   ├── Player/               # Archangel.prefab, PlayerCamera.prefab
-│   ├── Enemies/              # TargetDummy.prefab, ImmortalDemonic.prefab (jefe in-place)
+│   ├── Enemies/              # TargetDummy.prefab, ImmortalDemonic.prefab, BossChasePad (escena)
 │   ├── Items/                # DamagePad.prefab, HealGlow.prefab (props de mapa)
 │   └── TestCamera.prefab     # Cámara libre mapa/jefes (sin instanciar al jugador)
 ├── Scenes/
@@ -23,14 +23,14 @@ Assets/
 ├── UI/                       # Placeholder de sprites/canvas (el código UI está en Scripts/UI)
 ├── personajes/protagonista/  # Modelo FBX, texturas, materiales, Archangel_Preview.controller
 │                             # No tocar source/ (dump del modelo)
-├── personajes/jefe/          # GLB, ImmortalDemonic.controller (idle + CloseAttack01/02/03), cuello (ImmortalDemonic_Mesh)
+├── personajes/jefe/          # GLB, ImmortalDemonic.controller (Idle/Walk + CloseAttack01/02/03 + FarAttack01), cuello
 └── Scripts/
     ├── Player/               # Input, movimiento, dodge, muerte, preview de animaciones
     ├── Combat/               # Ataque, hitbox, vida, lock-on, zona de daño, pickup de cura, overlay debug
     ├── Camera/               # Órbita del jugador + TestFlyCamera (preview mapa/jefes)
     ├── UI/                   # Retícula, barras de vida, menú de pausa / configuración
     ├── VFX/                  # SoftParticleFactory (bursts de cura, sangre, pared, dodge)
-    ├── Enemies/              # BossAttack + BossCombatConfig (Immortal Demonic)
+    ├── Enemies/              # BossAttack, BossMotor, BossChasePad, BossCombatConfig
     ├── Systems/              # AdditiveSceneLoader, SpawnPoint, GameSettings
     └── Editor/               # Menús Tools/* para cablear escena y animator
 ```
@@ -53,7 +53,7 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 | `ThirdPersonCameraConfig.asset` | `ThirdPersonCameraConfig` | Distancia, pivote, sensibilidad, límites de pitch. |
 | `LockOnConfig.asset` | `LockOnConfig` | Rango de lock, flick de cambio, barra overhead (5 m, fade), despliegue de barra de jefe y ancla de cámara (`ScreenAnchorNormalizedY`). |
 | `CombatConfig.asset` | `CombatConfig` | Daño y ventana de hitbox del Arcángel en tiempo **normalizado del clip**. No retocar a ojo: están medidas contra su animación. |
-| `BossCombatConfig.asset` | `BossCombatConfig` | Tres golpes cercanos (CloseAttack01/02/03), cada uno con daño, rango XZ, cooldown y ventana de hitbox. El 01 ya está afinado (32 dmg, 4 m, 0.35–0.6); 02 y 03 parten de 0.25–0.65. No reutiliza las ventanas del Arcángel. |
+| `BossCombatConfig.asset` | `BossCombatConfig` | CloseAttack01/02/03 (valores afinados a mano), FarAttack01 (32 dmg, 10 m, hitbox 0.45–0.65), despegue y hang en el aire de Close03/Far01 (0–1 del clip) y banda de locomoción (hold 3.2 / approach 3.6 / retreat 2.2 m). |
 | `HealthBarTrailConfig.asset` | `HealthBarTrailConfig` | Hold, duración del recorte y color del rastro blancuzco de las barras de vida. |
 
 ## Flujo en runtime (Archangel)
@@ -113,10 +113,10 @@ SoftParticleFactory         → billboards suaves (textura radial). Cura y picku
 ```text
 LockOnTarget                → marca dummy o jefe como objetivo (Aim Height = punto de retícula)
 Health                      → HP; al 0 se destruye dummy y jefe; el cuerpo del jugador se queda
-BossAttack                  → idle = walk Alternate en el sitio (sin root motion ni yaw);
-                            → si el jugador está en rango, elige CloseAttack01/02/03 (evita repetir el último),
-                            → hitboxes de espada con la ventana de ese golpe; cooldown al terminar el clip.
-                            → Recoil de transform al recibir daño. TODOs: docs/todos/boss-locomotion.md y boss-ataques.md.
+BossAttack                  → close attacks en rango; FarAttack01 solo con chase (4–10 m, arco 5 m / −35°);
+                            → CloseAttack03 sube 4 m y slamea en HitboxStart; recoil visual al daño.
+BossMotor                   → yaw al jugador siempre; tras el pad, Idle / WalkBack / WalkForward (lean 20°).
+BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arma el chase para siempre.
 ```
 
 ## Scripts principales
@@ -143,7 +143,7 @@ BossAttack                  → idle = walk Alternate en el sitio (sin root moti
 | `LockOnConfig` | Combat | Distancias, flick de cambio, barra overhead (5 m, fade) y despliegue de barra de jefe (asset en `Data/`). |
 | `LockOnTarget` | Combat | Punto de apuntado (`Aim Height`) para cámara y retícula. |
 | `CameraInputReader` | Camera | Acción **Look**. |
-| `ThirdPersonFollowCamera` | Camera | Posición/órbita; en lock coloca el objetivo a `ScreenAnchorNormalizedY`. |
+| `ThirdPersonFollowCamera` | Camera | Posición/órbita; en lock coloca el objetivo a `ScreenAnchorNormalizedY`. `AddShake` para el slam del jefe. |
 | `ThirdPersonCameraConfig` | Camera | Distancia, sensibilidad, pitch (asset en `Data/`). |
 | `TestFlyCamera` | Camera | Cámara libre de preview. Teclado/mouse directo. No usa el mapa Player del Input System. |
 | `LockOnReticleView` | UI | Sigue `AimWorldPoint` en pantalla. |
@@ -158,8 +158,10 @@ BossAttack                  → idle = walk Alternate en el sitio (sin root moti
 | `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen, overlay de hitboxes, velocidad de debug y overrides de Input System. |
 | `AdditiveSceneLoader` | Systems | En bootstrap: aplica settings, carga PlayerSandbox, Level_Arena y BossSandbox, crea la pausa y el overlay de debug. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |
-| `BossCombatConfig` | Enemies | CloseAttack01/02/03: daño, rango, cooldown y hitbox por golpe (asset en `Data/`). |
-| `BossAttack` | Enemies | Idle en el sitio; elige un CloseAttack en rango si el Arcángel está cerca; no se desplaza ni gira. CloseAttack02 se inclina hacia el forward y vuelve a 0 con fade-out al HitboxEndNormalized. Log en consola al cambiar de clip. |
+| `BossCombatConfig` | Enemies | CloseAttack01/02/03, FarAttack01, despegue y hang en el aire de Close03/Far01 y rangos/velocidades de chase (asset en `Data/`). |
+| `BossAttack` | Enemies | Close en rango; FarAttack01 con chase; slam de CloseAttack03; inclinación de CloseAttack02/FarAttack01; recoil al daño. |
+| `BossMotor` | Enemies | Rigidbody kinematic. Yaw al jugador. Tras `ArmChase`, camina / retrocede / idle. Lean 20° en WalkForward. |
+| `BossChasePad` | Enemies | Trigger delante del jefe. Una pisada arma el chase y apaga el pad. |
 
 ## Input (acciones relevantes)
 
@@ -198,8 +200,8 @@ En Play: haz **clic en la ventana Game** para que el teclado y el mouse lleguen 
 | **Combat / Setup Lock-On In Open Scene** | TargetTest, PlayerLockOn, retícula, referencias de cámara. |
 | **Combat / Setup Health And Sword In Open Scene** | Health en TargetTest, CombatConfig, barra de vida UI. |
 | **Boss / Place Immortal Demonic In Sandbox** | Importa el GLB, prefab a 1.6× altura del Arcángel, instancia en BossSandbox (conserva pose si ya hay uno). |
-| **Boss / Rebuild Animator Controller** | Regenera `ImmortalDemonic.controller` (idle walk Alternate + CloseAttack01/02/03 one-shot a 0.8×). |
-| **Boss / Wire Animator And Combat** | Controller, `BossCombatConfig`, Health, cápsula, LockOnTarget y BossAttack en prefab y escena **sin mover** la instancia. |
+| **Boss / Rebuild Animator Controller** | Regenera `ImmortalDemonic.controller` (Idle Stand Work, WalkBack, WalkForward, CloseAttack01/02/03, FarAttack01). Conserva el GUID del asset. |
+| **Boss / Wire Animator And Combat** | Controller, motor, Rigidbody, combate y pad de chase. No mueve la instancia del jefe. |
 | **Scenes / Open Collaborative Workspace** | Abre las cuatro escenas (aditivo). |
 | **Scenes / Open Player Workspace** | PlayerSandbox + mapa + luz (sin jefes). |
 | **Scenes / Open Boss Workspace** | BossSandbox + mapa + luz (sin jugador). |

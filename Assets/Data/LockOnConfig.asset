@@ -19,7 +19,7 @@ MonoBehaviour:
   <PitchSmoothSpeed>k__BackingField: 10
   <ScreenAnchorNormalizedY>k__BackingField: 0.6
   <BreakAngleGraceFrames>k__BackingField: 8
-  <SwitchMouseLookThreshold>k__BackingField: 80
+  <SwitchMouseLookThreshold>k__BackingField: 100
   <SwitchStickLookThreshold>k__BackingField: 0.45
   <SwitchLookDeadzone>k__BackingField: 0.2
   <SwitchCooldownSeconds>k__BackingField: 0.2
