@@ -91,8 +91,8 @@ public static class GameSettings
     /// <summary>Alias histórico; Normal usa la distancia bloqueada.</summary>
     public const float GraphicsNormalShadowDistance = GraphicsLockedShadowDistance;
 
-    /// <summary>Far clip fijo: todo el mapa. No hay slider ni preset que lo cambie.</summary>
-    public const float GraphicsLockedFarClip = 10000f;
+    /// <summary>Far clip fijo: solo hasta donde la niebla del volcán deja ver. Más lejos no se dibuja.</summary>
+    public const float GraphicsLockedFarClip = 600f;
 
     /// <summary>Alias histórico; el far clip ya no es un rango.</summary>
     public const float GraphicsMinFarClip = GraphicsLockedFarClip;

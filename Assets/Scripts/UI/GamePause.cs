@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Pausa el juego con Escape / Start: timeScale 0, mapa UI, cursor libre.
@@ -9,6 +10,7 @@ using UnityEngine.InputSystem;
 [DefaultExecutionOrder(-60)]
 public sealed class GamePause : MonoBehaviour
 {
+    const string MainMenuSceneName = "MainMenu";
     const string PlayerMapName = "Player";
     const string UiMapName = "UI";
     const string PauseActionName = "Pause";
@@ -41,10 +43,22 @@ public sealed class GamePause : MonoBehaviour
     }
 
     /// <summary>
+    /// La pantalla de inicio no usa pausa: Escape no debe congelar el menú.
+    /// </summary>
+    static bool InMainMenu()
+    {
+        var scene = SceneManager.GetActiveScene();
+        return scene.IsValid() && scene.name == MainMenuSceneName;
+    }
+
+    /// <summary>
     /// Crea el coordinador de pausa si no hay uno en la escena.
     /// </summary>
     public static GamePause EnsureInScene()
     {
+        if (InMainMenu())
+            return Instance;
+
         if (Instance != null)
             return Instance;
 
@@ -114,6 +128,9 @@ public sealed class GamePause : MonoBehaviour
     /// </summary>
     void Update()
     {
+        if (InMainMenu())
+            return;
+
         if (_pauseAction != null && _pauseAction.WasPressedThisFrame())
         {
             HandlePausePressed();

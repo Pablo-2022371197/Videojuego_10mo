@@ -6,6 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: b8d4f2c05e3a4b7f9d1e6a8c0b2f4d63
+  - enabled: 1
+    path: Assets/Scenes/Volcan.unity
+    guid: 7c4e9a1b2d8f4e6a9c0b1d2e3f4a5b6c
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   - enabled: 1

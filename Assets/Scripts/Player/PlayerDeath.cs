@@ -55,6 +55,9 @@ public sealed class PlayerDeath : MonoBehaviour
     /// </summary>
     void Start()
     {
+        if (gameObject.scene.name == "MainMenu")
+            return;
+
         PlayerHealthBarView.EnsureInScene(health);
         GamePause.EnsureInScene();
     }

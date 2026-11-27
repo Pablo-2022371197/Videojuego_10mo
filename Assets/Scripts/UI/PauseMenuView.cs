@@ -54,6 +54,7 @@ public sealed class PauseMenuView : MonoBehaviour
     public bool SuppressMenuBackThisFrame => Time.frameCount <= _suppressMenuBackUntilFrame;
 
     int _suppressMenuBackUntilFrame = int.MinValue;
+    Action _mainMenuSettingsClosed;
 
     GameObject _rootPanel;
     GameObject _settingsPanel;
@@ -127,6 +128,41 @@ public sealed class PauseMenuView : MonoBehaviour
         HideGraphicsTooltip();
         IsSettingsOpen = false;
         CancelRebind();
+    }
+
+    /// <summary>
+    /// Abre configuración desde la pantalla de inicio. Volver regresa a ese menú, sin pausar.
+    /// </summary>
+    public void OpenFromMainMenu(Action onClosed)
+    {
+        _mainMenuSettingsClosed = onClosed;
+        ShowSettings();
+    }
+
+    /// <summary>
+    /// Volver: cierra opciones avanzadas, regresa al inicio, o vuelve a la pausa.
+    /// </summary>
+    public void HandleMenuBack()
+    {
+        if (IsRebinding || SuppressMenuBackThisFrame)
+            return;
+
+        if (IsAdvancedGraphicsOpen)
+        {
+            ShowSettings();
+            return;
+        }
+
+        if (_mainMenuSettingsClosed != null)
+        {
+            var closed = _mainMenuSettingsClosed;
+            _mainMenuSettingsClosed = null;
+            Hide();
+            closed();
+            return;
+        }
+
+        GamePause.Instance?.HandleBack();
     }
 
     /// <summary>
@@ -247,7 +283,7 @@ public sealed class PauseMenuView : MonoBehaviour
         _hitboxDebugToggle.onValueChanged.AddListener(GameSettings.SetHitboxDebugEnabled);
         GameSettings.HitboxDebugChanged += SyncHitboxDebugToggle;
         CreateTimeScaleSlider(_settingsPanel.transform);
-        CreateButton(_settingsPanel.transform, "Volver", () => GamePause.Instance?.HandleBack());
+        CreateButton(_settingsPanel.transform, "Volver", HandleMenuBack);
         _settingsPanel.SetActive(false);
 
         BuildAdvancedGraphicsPanel();
