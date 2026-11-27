@@ -17,7 +17,7 @@ public sealed class AdditiveSceneLoader : MonoBehaviour
     };
 
     /// <summary>
-    /// Aplica resolución y teclas guardadas antes de cargar las escenas.
+    /// Aplica resolución, gráficos y teclas guardadas antes de cargar las escenas.
     /// </summary>
     void Awake()
     {

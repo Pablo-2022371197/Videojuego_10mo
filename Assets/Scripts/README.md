@@ -31,7 +31,7 @@ Assets/
     ├── UI/                   # Retícula, barras de vida, menú de pausa / configuración
     ├── VFX/                  # SoftParticleFactory (bursts de cura, sangre, pared, dodge)
     ├── Enemies/              # BossAttack, BossMotor, BossChasePad, BossCombatConfig
-    ├── Systems/              # AdditiveSceneLoader, SpawnPoint, GameSettings
+    ├── Systems/              # AdditiveSceneLoader, SpawnPoint, GameSettings, gráficos URP
     └── Editor/               # Menús Tools/* para cablear escena y animator
 ```
 
@@ -96,7 +96,7 @@ LockOnReticleView           → círculo blanco sobre AimWorldPoint del enemigo 
 EnemyHealthBarView          → barra de jefe arriba-centro; se despliega del centro a los lados al entrar en rango de lock
 OverheadHealthBarView       → barra pequeña sobre la cabeza de enemigos no-jefe; 5 m o fijado; fade in/out
 PlayerHealthBarView         → barra roja esquina inferior izquierda + rastro blancuzco + contador de cargas
-PauseMenuView               → Esc: Continuar / Configuración / Salir (resolución, rebinds, hitboxes, velocidad)
+PauseMenuView               → Esc: Continuar / Configuración / Salir (resolución, calidad gráfica, rebinds, hitboxes, velocidad)
 CombatDebugDrawer           → etiqueta HITBOX DEBUG arriba-derecha cuando el overlay está on
 ```
 
@@ -152,10 +152,11 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `EnemyHealthBarView` | UI | Barra de jefe arriba; unfold centro→lados al entrar en rango de lock (~15 m). |
 | `OverheadHealthBarView` | UI | Barra sobre la cabeza de no-jefes; visible a 5 m o si está fijado; fade in/out. |
 | `PlayerHealthBarView` | UI | Fill rojo del jugador + rastro blanco, ancla abajo-izquierda; contador de cargas encima. |
-| `GamePause` | UI | Escape / Start: `timeScale` 0, mapa UI, cursor libre. Al reanudar usa la velocidad de debug. |
-| `PauseMenuView` | UI | Canvas de pausa: Continuar, Configuración (resolución, teclas, hitboxes y velocidad x0.25–x1) y Salir. |
+| `GamePause` | UI | Escape / Start: `timeScale` 0, mapa UI, cursor libre. Se crea al cargar cualquier escena (Volcán incluido). Al reanudar usa la velocidad de debug. |
+| `PauseMenuView` | UI | Canvas de pausa: Continuar, Configuración (resolución, calidad gráfica Normal/Baja/Personalizado, avanzadas con tooltips, teclas, hitboxes y velocidad x0.25–x1) y Salir. |
 | `SoftParticleFactory` | VFX | Bursts de billboard suave (cura, pickup, sangre, pared, dodge). |
-| `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen, overlay de hitboxes, velocidad de debug y overrides de Input System. |
+| `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen, gráficos URP (`settings.graphics.*`), overlay de hitboxes, velocidad de debug y overrides de Input System. |
+| `GraphicsQualityApplier` | Systems | Escribe render scale, sombras, AA, far clip y SSAO sobre el URP activo y las cámaras. |
 | `AdditiveSceneLoader` | Systems | En bootstrap: aplica settings, carga PlayerSandbox, Level_Arena y BossSandbox, crea la pausa y el overlay de debug. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |
 | `BossCombatConfig` | Enemies | CloseAttack01/02/03, FarAttack01, despegue y hang en el aire de Close03/Far01 y rangos/velocidades de chase (asset en `Data/`). |
@@ -183,7 +184,7 @@ Definidas en [`Assets/Input/InputSystem_Actions.inputactions`](../Input/InputSys
 
 **TestCamera:** no usa estas acciones. WASD / mouse / Q-E en el propio script. Play en **Open Map Workspace** o **Open Boss Workspace**; clic en Game.
 
-**Pausa:** Escape (o Start en mando) abre el menú. Configuración guarda resolución, pantalla completa, overlay de hitboxes, velocidad de debug (x0.25–x1) y rebinds de Move/Attack/LockOn/Dodge/Heal en PlayerPrefs. Escape en configuración vuelve al menú; en el menú raíz reanuda. Attack sale solo de la acción (el click izquierdo es el binding por defecto, reasignable).
+**Pausa:** Escape (o Start en mando) abre el menú, también al jugar `Volcan.unity` a solas. Configuración guarda resolución, pantalla completa, **calidad gráfica** (Normal / Baja / Personalizado; Opciones avanzadas con sliders en vivo y tooltips al hover), overlay de hitboxes, velocidad de debug (x0.25–x1) y rebinds de Move/Attack/LockOn/Dodge/Heal en PlayerPrefs. Escape en avanzadas vuelve a Configuración; en Configuración vuelve al menú; en la raíz reanuda. Attack sale solo de la acción (el click izquierdo es el binding por defecto, reasignable).
 
 **Hitboxes (debug):** F3 o Configuración → Mostrar hitboxes. Cuerpo de entidades con `Health` en alambre blanco (vértices con cruz); hitbox de daño en rojo solo mientras está activa (ventana del golpe). No usa el botón Gizmos de Game view. F3 se ignora durante un rebind. En Depuración, **Velocidad** (x0.25 a x1, pasos de 0.25) ralentiza el juego al Continuar para ver la ventana del golpe.
 

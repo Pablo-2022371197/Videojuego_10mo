@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 /// <summary>
-/// Menú de pausa construido en runtime: Continuar, Configuración (resolución, teclas, hitboxes y velocidad) y Salir.
+/// Menú de pausa construido en runtime: Continuar, Configuración (resolución, gráficos, teclas, hitboxes y velocidad) y Salir.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class PauseMenuView : MonoBehaviour
@@ -28,8 +28,28 @@ public sealed class PauseMenuView : MonoBehaviour
     /// <summary>Instancia del canvas de pausa.</summary>
     public static PauseMenuView Instance { get; private set; }
 
+    const string TipQuality =
+        "Normal es el default del juego. Baja reduce sombras, escala y dibujado para ganar FPS. Personalizado aparece si cambias una opción avanzada.";
+    const string TipAdvanced =
+        "Palancas sueltas. Cualquier cambio deja la calidad en Personalizado y se aplica al momento.";
+    const string TipRenderScale =
+        "Resolución interna (no el tamaño de la ventana). Bajarla es lo que más FPS da en gráficos integrados; la imagen se ve un poco más pixelada.";
+    const string TipShadowDistance =
+        "Hasta dónde el sol proyecta sombras. Menos metros = menos pases de sombra y más FPS.";
+    const string TipAntiAliasing =
+        "Quita dientes de sierra. Off es el más barato; FXAA cuesta poco; SMAA se ve más nítido y cuesta más.";
+    const string TipFarClip =
+        "Qué tan lejos se dibuja el mundo. El fog ya tapa lo lejano; bajar recorta GPU/CPU de objetos que no se ven.";
+    const string TipExtraShadows =
+        "Sombras de luces puntuales. Muy caro en iGPU; mejor apagado.";
+    const string TipSsao =
+        "Oscurece rincones. Pase de pantalla completa, muy caro; mejor apagado.";
+
     /// <summary>True si el panel de configuración está visible.</summary>
     public bool IsSettingsOpen { get; private set; }
+
+    /// <summary>True si el subpanel de opciones avanzadas de gráficos está visible.</summary>
+    public bool IsAdvancedGraphicsOpen => _advancedPanel != null && _advancedPanel.activeSelf;
 
     /// <summary>True mientras se espera una tecla para rebind.</summary>
     public bool IsRebinding { get; private set; }
@@ -45,9 +65,23 @@ public sealed class PauseMenuView : MonoBehaviour
     Text _rebindOverlayText;
     Dropdown _resolutionDropdown;
     Toggle _fullscreenToggle;
+    Dropdown _qualityDropdown;
+    GameObject _advancedPanel;
+    Slider _renderScaleSlider;
+    Text _renderScaleValueLabel;
+    Slider _shadowDistanceSlider;
+    Text _shadowDistanceValueLabel;
+    Dropdown _antiAliasingDropdown;
+    Slider _farClipSlider;
+    Text _farClipValueLabel;
+    Toggle _extraShadowsToggle;
+    Toggle _ssaoToggle;
+    GameObject _tooltipPanel;
+    Text _tooltipText;
     Toggle _hitboxDebugToggle;
     Slider _timeScaleSlider;
     Text _timeScaleValueLabel;
+    bool _ignoreGraphicsUi;
     Vector2Int[] _resolutions = Array.Empty<Vector2Int>();
     readonly List<RebindRow> _rebindRows = new List<RebindRow>();
     InputActionRebindingExtensions.RebindingOperation _rebindOperation;
@@ -95,7 +129,10 @@ public sealed class PauseMenuView : MonoBehaviour
         gameObject.SetActive(true);
         _rootPanel.SetActive(true);
         _settingsPanel.SetActive(false);
+        if (_advancedPanel != null)
+            _advancedPanel.SetActive(false);
         _rebindOverlay.SetActive(false);
+        HideGraphicsTooltip();
         IsSettingsOpen = false;
         CancelRebind();
     }
@@ -108,10 +145,14 @@ public sealed class PauseMenuView : MonoBehaviour
         gameObject.SetActive(true);
         _rootPanel.SetActive(false);
         _settingsPanel.SetActive(true);
+        if (_advancedPanel != null)
+            _advancedPanel.SetActive(false);
         _rebindOverlay.SetActive(false);
+        HideGraphicsTooltip();
         IsSettingsOpen = true;
         CancelRebind();
         RefreshDisplayControls();
+        RefreshQualityDropdown();
         RefreshBindingLabels();
     }
 
@@ -121,6 +162,7 @@ public sealed class PauseMenuView : MonoBehaviour
     public void Hide()
     {
         CancelRebind();
+        HideGraphicsTooltip();
         IsSettingsOpen = false;
         gameObject.SetActive(false);
     }
@@ -131,6 +173,7 @@ public sealed class PauseMenuView : MonoBehaviour
     void OnDisable()
     {
         CancelRebind();
+        HideGraphicsTooltip();
     }
 
     /// <summary>
@@ -173,6 +216,14 @@ public sealed class PauseMenuView : MonoBehaviour
         _fullscreenToggle = CreateLabeledToggle(_settingsPanel.transform, "Pantalla completa");
         CreateButton(_settingsPanel.transform, "Aplicar resolución", ApplyDisplay);
 
+        var qualityLabel = CreateLabel(_settingsPanel.transform, "Calidad gráfica", 18, FontStyle.Normal);
+        AttachGraphicsTooltip(qualityLabel.gameObject, TipQuality);
+        _qualityDropdown = CreateDropdown(_settingsPanel.transform, "QualityDropdown");
+        _qualityDropdown.onValueChanged.AddListener(OnQualityDropdownChanged);
+        AttachGraphicsTooltip(_qualityDropdown.gameObject, TipQuality);
+        var advancedButton = CreateButton(_settingsPanel.transform, "Opciones avanzadas", ShowAdvancedGraphics);
+        AttachGraphicsTooltip(advancedButton.gameObject, TipAdvanced);
+
         CreateLabel(_settingsPanel.transform, "Controles", 20, FontStyle.Bold);
         AddRebindRow("Mover arriba", MoveActionName, "up");
         AddRebindRow("Mover abajo", MoveActionName, "down");
@@ -193,6 +244,9 @@ public sealed class PauseMenuView : MonoBehaviour
         CreateTimeScaleSlider(_settingsPanel.transform);
         CreateButton(_settingsPanel.transform, "Volver", () => GamePause.Instance?.HandleBack());
         _settingsPanel.SetActive(false);
+
+        BuildAdvancedGraphicsPanel();
+        BuildGraphicsTooltip();
 
         _rebindOverlay = CreateImage(transform, "RebindOverlay", new Color(0f, 0f, 0f, 0.72f)).gameObject;
         StretchFull(_rebindOverlay.GetComponent<RectTransform>());
@@ -407,6 +461,409 @@ public sealed class PauseMenuView : MonoBehaviour
         var index = Mathf.Clamp(_resolutionDropdown.value, 0, _resolutions.Length - 1);
         var res = _resolutions[index];
         GameSettings.ApplyDisplay(res.x, res.y, _fullscreenToggle.isOn);
+    }
+
+    /// <summary>
+    /// Sigue el puntero con el tooltip de gráficos.
+    /// </summary>
+    void LateUpdate()
+    {
+        if (_tooltipPanel == null || !_tooltipPanel.activeSelf)
+            return;
+
+        PositionGraphicsTooltip(Input.mousePosition);
+    }
+
+    /// <summary>
+    /// Abre el subpanel de palancas de gráficos.
+    /// </summary>
+    void ShowAdvancedGraphics()
+    {
+        _rootPanel.SetActive(false);
+        _settingsPanel.SetActive(false);
+        _advancedPanel.SetActive(true);
+        HideGraphicsTooltip();
+        IsSettingsOpen = true;
+        RefreshAdvancedGraphicsControls();
+    }
+
+    /// <summary>
+    /// Subpanel con sliders/toggles y scroll.
+    /// </summary>
+    void BuildAdvancedGraphicsPanel()
+    {
+        _advancedPanel = CreatePanel(transform, "AdvancedGraphicsPanel", new Vector2(560f, 700f));
+        var layout = _advancedPanel.AddComponent<VerticalLayoutGroup>();
+        ConfigureLayout(layout, 14f, 10f);
+
+        CreateTitle(_advancedPanel.transform, "Opciones avanzadas", 28);
+
+        var scrollRoot = CreateUIObject("AdvancedScroll", _advancedPanel.transform);
+        var scrollLayout = scrollRoot.AddComponent<LayoutElement>();
+        scrollLayout.preferredHeight = 520f;
+        scrollLayout.flexibleHeight = 1f;
+        var scrollImage = scrollRoot.AddComponent<Image>();
+        scrollImage.color = new Color(0.05f, 0.06f, 0.07f, 0.5f);
+        var scroll = scrollRoot.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 24f;
+
+        var viewport = CreateUIObject("Viewport", scrollRoot.transform);
+        StretchFull(viewport.GetComponent<RectTransform>());
+        viewport.AddComponent<Image>().color = Color.white;
+        var mask = viewport.AddComponent<Mask>();
+        mask.showMaskGraphic = false;
+
+        var content = CreateUIObject("Content", viewport.transform);
+        var contentRect = content.GetComponent<RectTransform>();
+        contentRect.anchorMin = new Vector2(0f, 1f);
+        contentRect.anchorMax = new Vector2(1f, 1f);
+        contentRect.pivot = new Vector2(0.5f, 1f);
+        contentRect.sizeDelta = new Vector2(0f, 0f);
+        var contentLayout = content.AddComponent<VerticalLayoutGroup>();
+        ConfigureLayout(contentLayout, 8f, 8f);
+        content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        scroll.content = contentRect;
+        scroll.viewport = viewport.GetComponent<RectTransform>();
+
+        _renderScaleSlider = CreateLabeledSlider(
+            content.transform,
+            "Escala de render",
+            GameSettings.GraphicsMinRenderScale,
+            GameSettings.GraphicsMaxRenderScale,
+            false,
+            TipRenderScale,
+            out _renderScaleValueLabel);
+        _renderScaleSlider.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
+
+        _shadowDistanceSlider = CreateLabeledSlider(
+            content.transform,
+            "Distancia de sombras",
+            GameSettings.GraphicsMinShadowDistance,
+            GameSettings.GraphicsMaxShadowDistance,
+            true,
+            TipShadowDistance,
+            out _shadowDistanceValueLabel);
+        _shadowDistanceSlider.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
+
+        var aaLabel = CreateLabel(content.transform, "Suavizado", 18, FontStyle.Normal);
+        AttachGraphicsTooltip(aaLabel.gameObject, TipAntiAliasing);
+        _antiAliasingDropdown = CreateDropdown(content.transform, "AntiAliasingDropdown");
+        _antiAliasingDropdown.ClearOptions();
+        _antiAliasingDropdown.AddOptions(new List<string> { "Off", "FXAA", "SMAA" });
+        _antiAliasingDropdown.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
+        AttachGraphicsTooltip(_antiAliasingDropdown.gameObject, TipAntiAliasing);
+
+        _farClipSlider = CreateLabeledSlider(
+            content.transform,
+            "Distancia de dibujado",
+            GameSettings.GraphicsMinFarClip,
+            GameSettings.GraphicsMaxFarClip,
+            true,
+            TipFarClip,
+            out _farClipValueLabel);
+        _farClipSlider.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
+
+        _extraShadowsToggle = CreateLabeledToggle(content.transform, "Sombras de luces extra");
+        _extraShadowsToggle.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
+        AttachGraphicsTooltip(_extraShadowsToggle.transform.parent.gameObject, TipExtraShadows);
+
+        _ssaoToggle = CreateLabeledToggle(content.transform, "SSAO");
+        _ssaoToggle.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
+        AttachGraphicsTooltip(_ssaoToggle.transform.parent.gameObject, TipSsao);
+
+        CreateButton(_advancedPanel.transform, "Volver", ShowSettings);
+        _advancedPanel.SetActive(false);
+    }
+
+    /// <summary>
+    /// Recuadro de ayuda junto al cursor.
+    /// </summary>
+    void BuildGraphicsTooltip()
+    {
+        var image = CreateImage(transform, "GraphicsTooltip", new Color(0.08f, 0.09f, 0.12f, 0.96f));
+        _tooltipPanel = image.gameObject;
+        var rect = image.rectTransform;
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.sizeDelta = new Vector2(280f, 120f);
+        image.raycastTarget = false;
+
+        var layout = _tooltipPanel.AddComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(12, 12, 10, 10);
+        layout.childForceExpandHeight = false;
+        layout.childForceExpandWidth = true;
+        layout.childControlHeight = true;
+        layout.childControlWidth = true;
+        var fitter = _tooltipPanel.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+        _tooltipText = CreateLabel(_tooltipPanel.transform, string.Empty, 15, FontStyle.Normal);
+        _tooltipText.alignment = TextAnchor.UpperLeft;
+        _tooltipText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        _tooltipText.verticalOverflow = VerticalWrapMode.Overflow;
+        _tooltipText.raycastTarget = false;
+        var tooltipLayout = _tooltipText.GetComponent<LayoutElement>();
+        tooltipLayout.minHeight = 48f;
+        tooltipLayout.preferredHeight = 96f;
+        tooltipLayout.flexibleHeight = 1f;
+        _tooltipPanel.SetActive(false);
+    }
+
+    /// <summary>
+    /// Muestra el texto de ayuda junto al puntero.
+    /// </summary>
+    public void ShowGraphicsTooltip(string message)
+    {
+        if (_tooltipPanel == null || _tooltipText == null)
+            return;
+
+        _tooltipText.text = message;
+        _tooltipPanel.SetActive(true);
+        _tooltipPanel.transform.SetAsLastSibling();
+        PositionGraphicsTooltip(Input.mousePosition);
+    }
+
+    /// <summary>
+    /// Oculta el recuadro de ayuda.
+    /// </summary>
+    public void HideGraphicsTooltip()
+    {
+        if (_tooltipPanel != null)
+            _tooltipPanel.SetActive(false);
+    }
+
+    void PositionGraphicsTooltip(Vector2 screenPosition)
+    {
+        var canvasRect = (RectTransform)transform;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                canvasRect,
+                screenPosition,
+                null,
+                out var local))
+            return;
+
+        var rect = _tooltipPanel.GetComponent<RectTransform>();
+        var size = rect.sizeDelta;
+        var half = canvasRect.rect.size * 0.5f;
+        var pos = local + new Vector2(18f, -12f);
+        pos.x = Mathf.Clamp(pos.x, -half.x + 8f, half.x - size.x - 8f);
+        pos.y = Mathf.Clamp(pos.y, -half.y + size.y + 8f, half.y - 8f);
+        rect.anchoredPosition = pos;
+    }
+
+    /// <summary>
+    /// Baja / Normal / Personalizado según el estado guardado.
+    /// </summary>
+    void RefreshQualityDropdown()
+    {
+        if (_qualityDropdown == null)
+            return;
+
+        var state = GameSettings.LoadGraphics();
+        _ignoreGraphicsUi = true;
+        _qualityDropdown.ClearOptions();
+        var options = new List<string> { "Baja", "Normal" };
+        if (state.Preset == GraphicsQualityPreset.Custom)
+            options.Add("Personalizado");
+        _qualityDropdown.AddOptions(options);
+        if (state.Preset == GraphicsQualityPreset.Low)
+            _qualityDropdown.value = 0;
+        else if (state.Preset == GraphicsQualityPreset.Normal)
+            _qualityDropdown.value = 1;
+        else
+            _qualityDropdown.value = options.Count - 1;
+        _qualityDropdown.RefreshShownValue();
+        _ignoreGraphicsUi = false;
+    }
+
+    /// <summary>
+    /// Rellena sliders avanzados sin marcar Personalizado.
+    /// </summary>
+    void RefreshAdvancedGraphicsControls()
+    {
+        var state = GameSettings.LoadGraphics();
+        _ignoreGraphicsUi = true;
+        if (_renderScaleSlider != null)
+            _renderScaleSlider.SetValueWithoutNotify(state.RenderScale);
+        if (_shadowDistanceSlider != null)
+            _shadowDistanceSlider.SetValueWithoutNotify(state.ShadowDistance);
+        if (_antiAliasingDropdown != null)
+        {
+            _antiAliasingDropdown.SetValueWithoutNotify(state.AntiAliasing);
+            _antiAliasingDropdown.RefreshShownValue();
+        }
+
+        if (_farClipSlider != null)
+            _farClipSlider.SetValueWithoutNotify(state.FarClip);
+        if (_extraShadowsToggle != null)
+            _extraShadowsToggle.SetIsOnWithoutNotify(state.AdditionalLightShadows);
+        if (_ssaoToggle != null)
+            _ssaoToggle.SetIsOnWithoutNotify(state.Ssao);
+        RefreshAdvancedValueLabels();
+        _ignoreGraphicsUi = false;
+    }
+
+    void RefreshAdvancedValueLabels()
+    {
+        if (_renderScaleValueLabel != null && _renderScaleSlider != null)
+            _renderScaleValueLabel.text = Mathf.RoundToInt(_renderScaleSlider.value * 100f) + " %";
+        if (_shadowDistanceValueLabel != null && _shadowDistanceSlider != null)
+            _shadowDistanceValueLabel.text = Mathf.RoundToInt(_shadowDistanceSlider.value) + " m";
+        if (_farClipValueLabel != null && _farClipSlider != null)
+            _farClipValueLabel.text = Mathf.RoundToInt(_farClipSlider.value) + " m";
+    }
+
+    void OnQualityDropdownChanged(int index)
+    {
+        if (_ignoreGraphicsUi)
+            return;
+
+        if (index == 0)
+        {
+            GameSettings.ApplyGraphics(GameSettings.GetPresetState(GraphicsQualityPreset.Low));
+            RefreshQualityDropdown();
+            RefreshAdvancedGraphicsControls();
+            return;
+        }
+
+        if (index == 1)
+        {
+            GameSettings.ApplyGraphics(GameSettings.GetPresetState(GraphicsQualityPreset.Normal));
+            RefreshQualityDropdown();
+            RefreshAdvancedGraphicsControls();
+            return;
+        }
+
+        RefreshQualityDropdown();
+    }
+
+    void OnAdvancedGraphicsChanged()
+    {
+        if (_ignoreGraphicsUi)
+            return;
+
+        var current = GameSettings.LoadGraphics();
+        var state = ReadAdvancedGraphicsControls();
+        state.ShadowCascadeCount = current.ShadowCascadeCount;
+        state.SoftShadows = current.SoftShadows;
+        state = GameSettings.ResolvePresetLabel(state);
+        GameSettings.ApplyGraphics(state);
+        RefreshAdvancedValueLabels();
+        RefreshQualityDropdown();
+    }
+
+    GraphicsSettingsState ReadAdvancedGraphicsControls()
+    {
+        return new GraphicsSettingsState
+        {
+            RenderScale = _renderScaleSlider != null ? _renderScaleSlider.value : GameSettings.GraphicsMaxRenderScale,
+            ShadowDistance = _shadowDistanceSlider != null
+                ? _shadowDistanceSlider.value
+                : GameSettings.GraphicsMinShadowDistance,
+            AntiAliasing = _antiAliasingDropdown != null ? _antiAliasingDropdown.value : 0,
+            FarClip = _farClipSlider != null ? _farClipSlider.value : GameSettings.GraphicsMaxFarClip,
+            AdditionalLightShadows = _extraShadowsToggle != null && _extraShadowsToggle.isOn,
+            Ssao = _ssaoToggle != null && _ssaoToggle.isOn,
+        };
+    }
+
+    /// <summary>
+    /// Slider con etiqueta de nombre y valor (%, m).
+    /// </summary>
+    Slider CreateLabeledSlider(
+        Transform parent,
+        string label,
+        float min,
+        float max,
+        bool wholeNumbers,
+        string tooltip,
+        out Text valueLabel)
+    {
+        var header = CreateUIObject(label + "Header", parent);
+        header.AddComponent<LayoutElement>().preferredHeight = 28f;
+        var headerLayout = header.AddComponent<HorizontalLayoutGroup>();
+        headerLayout.spacing = 10f;
+        headerLayout.childAlignment = TextAnchor.MiddleLeft;
+        headerLayout.childForceExpandWidth = false;
+        headerLayout.childForceExpandHeight = true;
+        headerLayout.childControlWidth = true;
+        headerLayout.childControlHeight = true;
+
+        var nameText = CreateLabel(header.transform, label, 18, FontStyle.Normal);
+        nameText.alignment = TextAnchor.MiddleLeft;
+        nameText.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+        valueLabel = CreateLabel(header.transform, string.Empty, 18, FontStyle.Bold);
+        valueLabel.alignment = TextAnchor.MiddleRight;
+        valueLabel.color = Accent;
+        valueLabel.GetComponent<LayoutElement>().preferredWidth = 72f;
+
+        var row = CreateUIObject(label + "Slider", parent);
+        row.AddComponent<LayoutElement>().preferredHeight = 28f;
+        var background = row.AddComponent<Image>();
+        background.color = ButtonColor;
+
+        var slider = row.AddComponent<Slider>();
+        slider.minValue = min;
+        slider.maxValue = max;
+        slider.wholeNumbers = wholeNumbers;
+        slider.direction = Slider.Direction.LeftToRight;
+
+        var fillArea = CreateUIObject("Fill Area", row.transform);
+        StretchFull(fillArea.GetComponent<RectTransform>());
+        var fillAreaRect = fillArea.GetComponent<RectTransform>();
+        fillAreaRect.offsetMin = new Vector2(10f, 8f);
+        fillAreaRect.offsetMax = new Vector2(-10f, -8f);
+
+        var fill = CreateUIObject("Fill", fillArea.transform);
+        StretchFull(fill.GetComponent<RectTransform>());
+        fill.AddComponent<Image>().color = Accent;
+
+        var handleArea = CreateUIObject("Handle Slide Area", row.transform);
+        StretchFull(handleArea.GetComponent<RectTransform>());
+        var handleAreaRect = handleArea.GetComponent<RectTransform>();
+        handleAreaRect.offsetMin = new Vector2(10f, 0f);
+        handleAreaRect.offsetMax = new Vector2(-10f, 0f);
+
+        var handle = CreateUIObject("Handle", handleArea.transform);
+        var handleRect = handle.GetComponent<RectTransform>();
+        handleRect.sizeDelta = new Vector2(18f, 22f);
+        var handleImage = handle.AddComponent<Image>();
+        handleImage.color = Color.white;
+
+        slider.fillRect = fill.GetComponent<RectTransform>();
+        slider.handleRect = handleRect;
+        slider.targetGraphic = handleImage;
+        if (!string.IsNullOrEmpty(tooltip))
+        {
+            AttachGraphicsTooltip(header, tooltip);
+            AttachGraphicsTooltip(row, tooltip);
+        }
+
+        return slider;
+    }
+
+    void AttachGraphicsTooltip(GameObject target, string message)
+    {
+        if (target == null)
+            return;
+
+        if (target.GetComponent<Graphic>() == null)
+        {
+            var image = target.AddComponent<Image>();
+            image.color = Color.clear;
+            image.raycastTarget = true;
+        }
+
+        var hover = target.GetComponent<UiHoverTooltip>();
+        if (hover == null)
+            hover = target.AddComponent<UiHoverTooltip>();
+        hover.Configure(this, message);
     }
 
     /// <summary>
@@ -826,5 +1283,41 @@ public sealed class PauseMenuView : MonoBehaviour
         public string CompositePart;
         public Text BindingLabel;
         public Button Button;
+    }
+}
+
+/// <summary>
+/// Dispara el tooltip de gráficos al pasar el puntero por un control del menú.
+/// </summary>
+public sealed class UiHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+{
+    PauseMenuView _host;
+    string _message;
+
+    /// <summary>
+    /// Asigna el menú y el texto a mostrar.
+    /// </summary>
+    public void Configure(PauseMenuView host, string message)
+    {
+        _host = host;
+        _message = message;
+    }
+
+    /// <summary>
+    /// Muestra el recuadro.
+    /// </summary>
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (_host != null)
+            _host.ShowGraphicsTooltip(_message);
+    }
+
+    /// <summary>
+    /// Oculta el recuadro.
+    /// </summary>
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (_host != null)
+            _host.HideGraphicsTooltip();
     }
 }

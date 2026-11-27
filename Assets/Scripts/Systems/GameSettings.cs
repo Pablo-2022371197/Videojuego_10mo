@@ -2,9 +2,58 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Resolución, pantalla completa, overlay de hitboxes, velocidad de debug y overrides de teclas. Persistidos en PlayerPrefs.
+/// Preset de calidad gráfica del menú. Personalizado no se elige: aparece al tocar avanzadas.
+/// </summary>
+public enum GraphicsQualityPreset
+{
+    /// <summary>Mínimos del menú: escala 60 %, sombras 20 m, far clip 300.</summary>
+    Low = 0,
+
+    /// <summary>Defaults actuales del proyecto (PC_RPAsset + PlayerCamera).</summary>
+    Normal = 1,
+
+    /// <summary>El usuario cambió una palanca avanzada.</summary>
+    Custom = 2,
+}
+
+/// <summary>
+/// Estado de gráficos que se persiste y se aplica al URP y a las cámaras.
+/// </summary>
+public struct GraphicsSettingsState
+{
+    /// <summary>Preset mostrado en el dropdown.</summary>
+    public GraphicsQualityPreset Preset;
+
+    /// <summary>Escala de render URP (0.6–1).</summary>
+    public float RenderScale;
+
+    /// <summary>Distancia de sombras de la luz principal, en metros.</summary>
+    public float ShadowDistance;
+
+    /// <summary>Cascadas de sombra (1–4). No está en el menú; va con el último Normal/Baja.</summary>
+    public int ShadowCascadeCount;
+
+    /// <summary>Soft shadows del URP. No está en el menú.</summary>
+    public bool SoftShadows;
+
+    /// <summary>0 = Off, 1 = FXAA, 2 = SMAA.</summary>
+    public int AntiAliasing;
+
+    /// <summary>Far clip de las cámaras de juego, en metros.</summary>
+    public float FarClip;
+
+    /// <summary>Sombras de luces adicionales.</summary>
+    public bool AdditionalLightShadows;
+
+    /// <summary>Feature SSAO del renderer activo.</summary>
+    public bool Ssao;
+}
+
+/// <summary>
+/// Resolución, pantalla completa, gráficos, overlay de hitboxes, velocidad de debug y overrides de teclas. Persistidos en PlayerPrefs.
 /// </summary>
 public static class GameSettings
 {
@@ -14,6 +63,34 @@ public static class GameSettings
     const string BindingsKey = "settings.input.bindings";
     const string HitboxDebugKey = "settings.debug.hitboxes";
     const string TimeScaleKey = "settings.debug.timescale";
+    const string GraphicsPresetKey = "settings.graphics.preset";
+    const string GraphicsRenderScaleKey = "settings.graphics.renderScale";
+    const string GraphicsShadowDistanceKey = "settings.graphics.shadowDistance";
+    const string GraphicsCascadeKey = "settings.graphics.shadowCascadeCount";
+    const string GraphicsSoftShadowsKey = "settings.graphics.softShadows";
+    const string GraphicsAntiAliasingKey = "settings.graphics.antiAliasing";
+    const string GraphicsFarClipKey = "settings.graphics.farClip";
+    const string GraphicsExtraShadowsKey = "settings.graphics.additionalLightShadows";
+    const string GraphicsSsaoKey = "settings.graphics.ssao";
+
+    /// <summary>Escala de render de Baja / mínimo del slider.</summary>
+    public const float GraphicsMinRenderScale = 0.6f;
+
+    /// <summary>Escala de render de Normal / máximo del slider.</summary>
+    public const float GraphicsMaxRenderScale = 1f;
+
+    /// <summary>Distancia de sombras de Baja, en metros.</summary>
+    public const float GraphicsMinShadowDistance = 20f;
+
+    /// <summary>Tope del slider de sombras, en metros.</summary>
+    public const float GraphicsMaxShadowDistance = 80f;
+
+    /// <summary>Far clip de Baja, en metros.</summary>
+    public const float GraphicsMinFarClip = 300f;
+
+    /// <summary>Far clip de Normal, en metros.</summary>
+    public const float GraphicsMaxFarClip = 1000f;
+
     const float MinDebugTimeScale = 0.25f;
     const float MaxDebugTimeScale = 1f;
     const float DebugTimeScaleStep = 0.25f;
@@ -36,8 +113,10 @@ public static class GameSettings
     /// <summary>Se dispara al cambiar <see cref="HitboxDebugEnabled"/>.</summary>
     public static event Action<bool> HitboxDebugChanged;
 
+    static bool _sceneGraphicsHooked;
+
     /// <summary>
-    /// Restaura bindings, overlay de debug, velocidad de juego y la resolución guardada al entrar en Play.
+    /// Restaura bindings, overlay de debug, velocidad, resolución y gráficos al entrar en Play.
     /// </summary>
     public static void ApplyOnStartup()
     {
@@ -45,10 +124,15 @@ public static class GameSettings
         HitboxDebugEnabled = PlayerPrefs.GetInt(HitboxDebugKey, 0) != 0;
         DebugTimeScale = SnapDebugTimeScale(PlayerPrefs.GetFloat(TimeScaleKey, MaxDebugTimeScale));
         ApplyGameplayTimeScale();
-        if (!PlayerPrefs.HasKey(WidthKey) || !PlayerPrefs.HasKey(HeightKey))
-            return;
+        if (PlayerPrefs.HasKey(WidthKey) && PlayerPrefs.HasKey(HeightKey))
+            ApplyDisplay(SavedWidth, SavedHeight, SavedFullscreen);
 
-        ApplyDisplay(SavedWidth, SavedHeight, SavedFullscreen);
+        ApplyGraphics();
+        if (!_sceneGraphicsHooked)
+        {
+            _sceneGraphicsHooked = true;
+            SceneManager.sceneLoaded += (_, __) => ApplyGraphics();
+        }
     }
 
     /// <summary>
@@ -207,5 +291,171 @@ public static class GameSettings
         asset?.RemoveAllBindingOverrides();
         PlayerPrefs.DeleteKey(BindingsKey);
         PlayerPrefs.Save();
+    }
+
+    /// <summary>
+    /// Lee gráficos de PlayerPrefs, o Normal si aún no hay claves.
+    /// </summary>
+    public static GraphicsSettingsState LoadGraphics()
+    {
+        var defaults = GetPresetState(GraphicsQualityPreset.Normal);
+        var preset = (GraphicsQualityPreset)PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+        if (preset != GraphicsQualityPreset.Low
+            && preset != GraphicsQualityPreset.Normal
+            && preset != GraphicsQualityPreset.Custom)
+            preset = GraphicsQualityPreset.Normal;
+
+        return new GraphicsSettingsState
+        {
+            Preset = preset,
+            RenderScale = Mathf.Clamp(
+                PlayerPrefs.GetFloat(GraphicsRenderScaleKey, defaults.RenderScale),
+                GraphicsMinRenderScale,
+                GraphicsMaxRenderScale),
+            ShadowDistance = Mathf.Clamp(
+                PlayerPrefs.GetFloat(GraphicsShadowDistanceKey, defaults.ShadowDistance),
+                GraphicsMinShadowDistance,
+                GraphicsMaxShadowDistance),
+            ShadowCascadeCount = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsCascadeKey, defaults.ShadowCascadeCount), 1, 4),
+            SoftShadows = PlayerPrefs.GetInt(GraphicsSoftShadowsKey, defaults.SoftShadows ? 1 : 0) != 0,
+            AntiAliasing = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsAntiAliasingKey, defaults.AntiAliasing), 0, 2),
+            FarClip = Mathf.Clamp(
+                PlayerPrefs.GetFloat(GraphicsFarClipKey, defaults.FarClip),
+                GraphicsMinFarClip,
+                GraphicsMaxFarClip),
+            AdditionalLightShadows = PlayerPrefs.GetInt(GraphicsExtraShadowsKey, defaults.AdditionalLightShadows ? 1 : 0) != 0,
+            Ssao = PlayerPrefs.GetInt(GraphicsSsaoKey, defaults.Ssao ? 1 : 0) != 0,
+        };
+    }
+
+    /// <summary>
+    /// Escribe el estado en PlayerPrefs.
+    /// </summary>
+    public static void SaveGraphics(GraphicsSettingsState state)
+    {
+        state = SanitizeGraphics(state);
+        PlayerPrefs.SetInt(GraphicsPresetKey, (int)state.Preset);
+        PlayerPrefs.SetFloat(GraphicsRenderScaleKey, state.RenderScale);
+        PlayerPrefs.SetFloat(GraphicsShadowDistanceKey, state.ShadowDistance);
+        PlayerPrefs.SetInt(GraphicsCascadeKey, state.ShadowCascadeCount);
+        PlayerPrefs.SetInt(GraphicsSoftShadowsKey, state.SoftShadows ? 1 : 0);
+        PlayerPrefs.SetInt(GraphicsAntiAliasingKey, state.AntiAliasing);
+        PlayerPrefs.SetFloat(GraphicsFarClipKey, state.FarClip);
+        PlayerPrefs.SetInt(GraphicsExtraShadowsKey, state.AdditionalLightShadows ? 1 : 0);
+        PlayerPrefs.SetInt(GraphicsSsaoKey, state.Ssao ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>
+    /// Guarda y aplica el estado al URP y a las cámaras.
+    /// </summary>
+    public static void ApplyGraphics(GraphicsSettingsState state)
+    {
+        state = SanitizeGraphics(state);
+        SaveGraphics(state);
+        GraphicsQualityApplier.Apply(state);
+    }
+
+    /// <summary>
+    /// Aplica el estado guardado (o Normal) al pipeline.
+    /// </summary>
+    public static void ApplyGraphics()
+    {
+        GraphicsQualityApplier.Apply(LoadGraphics());
+    }
+
+    /// <summary>
+    /// Valores de fábrica de Normal o los mínimos de Baja. Custom no tiene tabla propia.
+    /// </summary>
+    public static GraphicsSettingsState GetPresetState(GraphicsQualityPreset preset)
+    {
+        if (preset == GraphicsQualityPreset.Low)
+        {
+            return new GraphicsSettingsState
+            {
+                Preset = GraphicsQualityPreset.Low,
+                RenderScale = GraphicsMinRenderScale,
+                ShadowDistance = GraphicsMinShadowDistance,
+                ShadowCascadeCount = 1,
+                SoftShadows = false,
+                AntiAliasing = 0,
+                FarClip = GraphicsMinFarClip,
+                AdditionalLightShadows = false,
+                Ssao = false,
+            };
+        }
+
+        return new GraphicsSettingsState
+        {
+            Preset = GraphicsQualityPreset.Normal,
+            RenderScale = GraphicsMaxRenderScale,
+            ShadowDistance = 50f,
+            ShadowCascadeCount = 4,
+            SoftShadows = true,
+            AntiAliasing = 0,
+            FarClip = GraphicsMaxFarClip,
+            AdditionalLightShadows = true,
+            Ssao = true,
+        };
+    }
+
+    /// <summary>
+    /// True si las palancas del menú coinciden con Baja o Normal (ignora cascadas).
+    /// </summary>
+    public static bool MatchesNamedPreset(GraphicsSettingsState state, GraphicsQualityPreset preset)
+    {
+        if (preset != GraphicsQualityPreset.Low && preset != GraphicsQualityPreset.Normal)
+            return false;
+
+        var expected = GetPresetState(preset);
+        return Approximately(state.RenderScale, expected.RenderScale)
+            && Approximately(state.ShadowDistance, expected.ShadowDistance)
+            && state.AntiAliasing == expected.AntiAliasing
+            && Approximately(state.FarClip, expected.FarClip)
+            && state.AdditionalLightShadows == expected.AdditionalLightShadows
+            && state.Ssao == expected.Ssao;
+    }
+
+    /// <summary>
+    /// Si las palancas coinciden con un preset nombrado, lo etiqueta; si no, Personalizado.
+    /// Conserva cascadas y soft del estado (último Normal/Baja).
+    /// </summary>
+    public static GraphicsSettingsState ResolvePresetLabel(GraphicsSettingsState state)
+    {
+        if (MatchesNamedPreset(state, GraphicsQualityPreset.Low))
+        {
+            var low = GetPresetState(GraphicsQualityPreset.Low);
+            state.Preset = GraphicsQualityPreset.Low;
+            state.ShadowCascadeCount = low.ShadowCascadeCount;
+            state.SoftShadows = low.SoftShadows;
+            return state;
+        }
+
+        if (MatchesNamedPreset(state, GraphicsQualityPreset.Normal))
+        {
+            var normal = GetPresetState(GraphicsQualityPreset.Normal);
+            state.Preset = GraphicsQualityPreset.Normal;
+            state.ShadowCascadeCount = normal.ShadowCascadeCount;
+            state.SoftShadows = normal.SoftShadows;
+            return state;
+        }
+
+        state.Preset = GraphicsQualityPreset.Custom;
+        return state;
+    }
+
+    static GraphicsSettingsState SanitizeGraphics(GraphicsSettingsState state)
+    {
+        state.RenderScale = Mathf.Clamp(state.RenderScale, GraphicsMinRenderScale, GraphicsMaxRenderScale);
+        state.ShadowDistance = Mathf.Clamp(state.ShadowDistance, GraphicsMinShadowDistance, GraphicsMaxShadowDistance);
+        state.ShadowCascadeCount = Mathf.Clamp(state.ShadowCascadeCount, 1, 4);
+        state.AntiAliasing = Mathf.Clamp(state.AntiAliasing, 0, 2);
+        state.FarClip = Mathf.Clamp(state.FarClip, GraphicsMinFarClip, GraphicsMaxFarClip);
+        return state;
+    }
+
+    static bool Approximately(float a, float b)
+    {
+        return Mathf.Abs(a - b) <= 0.011f;
     }
 }

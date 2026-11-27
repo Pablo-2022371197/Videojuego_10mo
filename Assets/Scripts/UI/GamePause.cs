@@ -3,6 +3,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Pausa el juego con Escape / Start: timeScale 0, mapa UI, cursor libre.
+/// Se crea solo en cualquier escena (incluido el volcán), no solo en el bootstrap.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-60)]
@@ -27,12 +28,26 @@ public sealed class GamePause : MonoBehaviour
     InputAction _cancelAction;
     InputAction _lookAction;
     int _openedFrame = int.MinValue;
+    CursorLockMode _cursorLockBeforePause;
+    bool _cursorVisibleBeforePause;
+
+    /// <summary>
+    /// Arranca el menú de pausa al cargar una escena (Volcán, mapa, bootstrap).
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void BootstrapAfterSceneLoad()
+    {
+        EnsureInScene();
+    }
 
     /// <summary>
     /// Crea el coordinador de pausa si no hay uno en la escena.
     /// </summary>
     public static GamePause EnsureInScene()
     {
+        if (Instance != null)
+            return Instance;
+
         var existing = FindFirstObjectByType<GamePause>();
         if (existing != null)
             return existing;
@@ -63,7 +78,7 @@ public sealed class GamePause : MonoBehaviour
         _pauseAction = _playerMap != null ? _playerMap.FindAction(PauseActionName, throwIfNotFound: false) : null;
         _cancelAction = _uiMap != null ? _uiMap.FindAction(CancelActionName, throwIfNotFound: false) : null;
         _lookAction = _playerMap != null ? _playerMap.FindAction(LookActionName, throwIfNotFound: false) : null;
-        _pauseAction?.Enable();
+        EnablePauseAction();
     }
 
     /// <summary>
@@ -71,9 +86,10 @@ public sealed class GamePause : MonoBehaviour
     /// </summary>
     void Start()
     {
-        _pauseAction?.Enable();
+        EnablePauseAction();
         PauseMenuView.EnsureInScene();
         CombatDebugDrawer.EnsureInScene();
+        GameSettings.ApplyGraphics();
     }
 
     /// <summary>
@@ -126,6 +142,8 @@ public sealed class GamePause : MonoBehaviour
         IsPaused = true;
         _openedFrame = Time.frameCount;
         Time.timeScale = 0f;
+        _cursorLockBeforePause = Cursor.lockState;
+        _cursorVisibleBeforePause = Cursor.visible;
         DisableGameplayMaps();
         ApplyCursor(false);
         PauseMenuView.EnsureInScene().ShowRoot();
@@ -142,7 +160,7 @@ public sealed class GamePause : MonoBehaviour
         IsPaused = false;
         GameSettings.ApplyGameplayTimeScale();
         EnableGameplayMaps();
-        ApplyCursor(true);
+        RestoreCursor();
         if (PauseMenuView.Instance != null)
             PauseMenuView.Instance.Hide();
     }
@@ -155,6 +173,12 @@ public sealed class GamePause : MonoBehaviour
         var menu = PauseMenuView.Instance;
         if (menu != null && menu.IsRebinding)
             return;
+
+        if (menu != null && menu.IsAdvancedGraphicsOpen)
+        {
+            menu.ShowSettings();
+            return;
+        }
 
         if (menu != null && menu.IsSettingsOpen)
         {
@@ -204,7 +228,7 @@ public sealed class GamePause : MonoBehaviour
     {
         _playerMap?.Disable();
         _lookAction?.Disable();
-        _pauseAction?.Enable();
+        EnablePauseAction();
         _uiMap?.Enable();
     }
 
@@ -216,11 +240,19 @@ public sealed class GamePause : MonoBehaviour
         _uiMap?.Disable();
         _playerMap?.Enable();
         _lookAction?.Enable();
+        EnablePauseAction();
+    }
+
+    /// <summary>
+    /// Enciende la acción Pause (sigue viva si el mapa Player se apaga).
+    /// </summary>
+    void EnablePauseAction()
+    {
         _pauseAction?.Enable();
     }
 
     /// <summary>
-    /// Delegado en la cámara del jugador si existe.
+    /// Cursor libre para el menú. Con cámara del jugador, usa su lock.
     /// </summary>
     static void ApplyCursor(bool lockCursor)
     {
@@ -233,5 +265,21 @@ public sealed class GamePause : MonoBehaviour
 
         Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !lockCursor;
+    }
+
+    /// <summary>
+    /// Con jugador, vuelve a bloquear el cursor. En el volcán restaura el estado previo.
+    /// </summary>
+    void RestoreCursor()
+    {
+        var camera = FindFirstObjectByType<ThirdPersonFollowCamera>();
+        if (camera != null)
+        {
+            camera.SetCursorLock(true);
+            return;
+        }
+
+        Cursor.lockState = _cursorLockBeforePause;
+        Cursor.visible = _cursorVisibleBeforePause;
     }
 }
