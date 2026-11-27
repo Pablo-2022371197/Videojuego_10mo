@@ -29,19 +29,15 @@ public sealed class PauseMenuView : MonoBehaviour
     public static PauseMenuView Instance { get; private set; }
 
     const string TipQuality =
-        "Normal es el default del juego. Baja reduce sombras, escala y dibujado para ganar FPS. Personalizado aparece si cambias una opción avanzada.";
+        "Normal es el default del juego. Baja reduce escala, AA y SSAO para ganar FPS. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
     const string TipAdvanced =
         "Palancas sueltas. Cualquier cambio deja la calidad en Personalizado y se aplica al momento.";
     const string TipRenderScale =
         "Resolución interna (no el tamaño de la ventana). Bajarla es lo que más FPS da en gráficos integrados; la imagen se ve un poco más pixelada.";
-    const string TipShadowDistance =
-        "Hasta dónde el sol proyecta sombras. Menos metros = menos pases de sombra y más FPS.";
     const string TipAntiAliasing =
         "Quita dientes de sierra. Off es el más barato; FXAA cuesta poco; SMAA se ve más nítido y cuesta más.";
-    const string TipFarClip =
-        "Qué tan lejos se dibuja el mundo. El fog ya tapa lo lejano; bajar recorta GPU/CPU de objetos que no se ven.";
     const string TipExtraShadows =
-        "Sombras de luces puntuales. Muy caro en iGPU; mejor apagado.";
+        "Sombras de luces puntuales (rayos, a resolución baja). Apagar da FPS; los destellos dejan de proyectar sombra.";
     const string TipSsao =
         "Oscurece rincones. Pase de pantalla completa, muy caro; mejor apagado.";
 
@@ -69,11 +65,7 @@ public sealed class PauseMenuView : MonoBehaviour
     GameObject _advancedPanel;
     Slider _renderScaleSlider;
     Text _renderScaleValueLabel;
-    Slider _shadowDistanceSlider;
-    Text _shadowDistanceValueLabel;
     Dropdown _antiAliasingDropdown;
-    Slider _farClipSlider;
-    Text _farClipValueLabel;
     Toggle _extraShadowsToggle;
     Toggle _ssaoToggle;
     GameObject _tooltipPanel;
@@ -211,17 +203,30 @@ public sealed class PauseMenuView : MonoBehaviour
         _settingsPanel.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         CreateTitle(_settingsPanel.transform, "Configuración", 28);
-        CreateLabel(_settingsPanel.transform, "Resolución", 18, FontStyle.Normal);
-        _resolutionDropdown = CreateDropdown(_settingsPanel.transform, "ResolutionDropdown");
-        _fullscreenToggle = CreateLabeledToggle(_settingsPanel.transform, "Pantalla completa");
-        CreateButton(_settingsPanel.transform, "Aplicar resolución", ApplyDisplay);
 
-        var qualityLabel = CreateLabel(_settingsPanel.transform, "Calidad gráfica", 18, FontStyle.Normal);
+        var displayRow = CreateUIObject("DisplayAndQualityRow", _settingsPanel.transform);
+        displayRow.AddComponent<LayoutElement>().preferredHeight = 186f;
+        var displayRowLayout = displayRow.AddComponent<HorizontalLayoutGroup>();
+        displayRowLayout.spacing = 12f;
+        displayRowLayout.childAlignment = TextAnchor.UpperCenter;
+        displayRowLayout.childForceExpandWidth = true;
+        displayRowLayout.childForceExpandHeight = true;
+        displayRowLayout.childControlWidth = true;
+        displayRowLayout.childControlHeight = true;
+
+        var resolutionColumn = CreateSettingsColumn(displayRow.transform, "ResolutionColumn");
+        CreateLabel(resolutionColumn, "Resolución", 18, FontStyle.Normal);
+        _resolutionDropdown = CreateDropdown(resolutionColumn, "ResolutionDropdown");
+        _fullscreenToggle = CreateLabeledToggle(resolutionColumn, "Pantalla completa");
+        CreateButton(resolutionColumn, "Aplicar resolución", ApplyDisplay);
+
+        var qualityColumn = CreateSettingsColumn(displayRow.transform, "QualityColumn");
+        var qualityLabel = CreateLabel(qualityColumn, "Calidad gráfica", 18, FontStyle.Normal);
         AttachGraphicsTooltip(qualityLabel.gameObject, TipQuality);
-        _qualityDropdown = CreateDropdown(_settingsPanel.transform, "QualityDropdown");
+        _qualityDropdown = CreateDropdown(qualityColumn, "QualityDropdown");
         _qualityDropdown.onValueChanged.AddListener(OnQualityDropdownChanged);
         AttachGraphicsTooltip(_qualityDropdown.gameObject, TipQuality);
-        var advancedButton = CreateButton(_settingsPanel.transform, "Opciones avanzadas", ShowAdvancedGraphics);
+        var advancedButton = CreateButton(qualityColumn, "Opciones avanzadas", ShowAdvancedGraphics);
         AttachGraphicsTooltip(advancedButton.gameObject, TipAdvanced);
 
         CreateLabel(_settingsPanel.transform, "Controles", 20, FontStyle.Bold);
@@ -538,16 +543,6 @@ public sealed class PauseMenuView : MonoBehaviour
             out _renderScaleValueLabel);
         _renderScaleSlider.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
 
-        _shadowDistanceSlider = CreateLabeledSlider(
-            content.transform,
-            "Distancia de sombras",
-            GameSettings.GraphicsMinShadowDistance,
-            GameSettings.GraphicsMaxShadowDistance,
-            true,
-            TipShadowDistance,
-            out _shadowDistanceValueLabel);
-        _shadowDistanceSlider.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
-
         var aaLabel = CreateLabel(content.transform, "Suavizado", 18, FontStyle.Normal);
         AttachGraphicsTooltip(aaLabel.gameObject, TipAntiAliasing);
         _antiAliasingDropdown = CreateDropdown(content.transform, "AntiAliasingDropdown");
@@ -555,16 +550,6 @@ public sealed class PauseMenuView : MonoBehaviour
         _antiAliasingDropdown.AddOptions(new List<string> { "Off", "FXAA", "SMAA" });
         _antiAliasingDropdown.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
         AttachGraphicsTooltip(_antiAliasingDropdown.gameObject, TipAntiAliasing);
-
-        _farClipSlider = CreateLabeledSlider(
-            content.transform,
-            "Distancia de dibujado",
-            GameSettings.GraphicsMinFarClip,
-            GameSettings.GraphicsMaxFarClip,
-            true,
-            TipFarClip,
-            out _farClipValueLabel);
-        _farClipSlider.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
 
         _extraShadowsToggle = CreateLabeledToggle(content.transform, "Sombras de luces extra");
         _extraShadowsToggle.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
@@ -690,16 +675,12 @@ public sealed class PauseMenuView : MonoBehaviour
         _ignoreGraphicsUi = true;
         if (_renderScaleSlider != null)
             _renderScaleSlider.SetValueWithoutNotify(state.RenderScale);
-        if (_shadowDistanceSlider != null)
-            _shadowDistanceSlider.SetValueWithoutNotify(state.ShadowDistance);
         if (_antiAliasingDropdown != null)
         {
             _antiAliasingDropdown.SetValueWithoutNotify(state.AntiAliasing);
             _antiAliasingDropdown.RefreshShownValue();
         }
 
-        if (_farClipSlider != null)
-            _farClipSlider.SetValueWithoutNotify(state.FarClip);
         if (_extraShadowsToggle != null)
             _extraShadowsToggle.SetIsOnWithoutNotify(state.AdditionalLightShadows);
         if (_ssaoToggle != null)
@@ -712,10 +693,6 @@ public sealed class PauseMenuView : MonoBehaviour
     {
         if (_renderScaleValueLabel != null && _renderScaleSlider != null)
             _renderScaleValueLabel.text = Mathf.RoundToInt(_renderScaleSlider.value * 100f) + " %";
-        if (_shadowDistanceValueLabel != null && _shadowDistanceSlider != null)
-            _shadowDistanceValueLabel.text = Mathf.RoundToInt(_shadowDistanceSlider.value) + " m";
-        if (_farClipValueLabel != null && _farClipSlider != null)
-            _farClipValueLabel.text = Mathf.RoundToInt(_farClipSlider.value) + " m";
     }
 
     void OnQualityDropdownChanged(int index)
@@ -762,11 +739,9 @@ public sealed class PauseMenuView : MonoBehaviour
         return new GraphicsSettingsState
         {
             RenderScale = _renderScaleSlider != null ? _renderScaleSlider.value : GameSettings.GraphicsMaxRenderScale,
-            ShadowDistance = _shadowDistanceSlider != null
-                ? _shadowDistanceSlider.value
-                : GameSettings.GraphicsMinShadowDistance,
+            ShadowDistance = GameSettings.GraphicsLockedShadowDistance,
             AntiAliasing = _antiAliasingDropdown != null ? _antiAliasingDropdown.value : 0,
-            FarClip = _farClipSlider != null ? _farClipSlider.value : GameSettings.GraphicsMaxFarClip,
+            FarClip = GameSettings.GraphicsLockedFarClip,
             AdditionalLightShadows = _extraShadowsToggle != null && _extraShadowsToggle.isOn,
             Ssao = _ssaoToggle != null && _ssaoToggle.isOn,
         };
@@ -1038,6 +1013,24 @@ public sealed class PauseMenuView : MonoBehaviour
         var go = new GameObject("EventSystem");
         go.AddComponent<EventSystem>();
         go.AddComponent<InputSystemUIInputModule>();
+    }
+
+    /// <summary>
+    /// Columna de Configuración (resolución o calidad) dentro de una fila de dos.
+    /// </summary>
+    static Transform CreateSettingsColumn(Transform parent, string name)
+    {
+        var go = CreateUIObject(name, parent);
+        go.AddComponent<LayoutElement>().flexibleWidth = 1f;
+        var layout = go.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.padding = new RectOffset(0, 0, 0, 0);
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        return go.transform;
     }
 
     /// <summary>

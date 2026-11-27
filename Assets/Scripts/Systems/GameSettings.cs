@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public enum GraphicsQualityPreset
 {
-    /// <summary>Mínimos del menú: escala 60 %, sombras 20 m, far clip 300.</summary>
+    /// <summary>Mínimos del menú: escala 60 %. Sombras y far clip no bajan.</summary>
     Low = 0,
 
     /// <summary>Defaults actuales del proyecto (PC_RPAsset + PlayerCamera).</summary>
@@ -30,7 +30,7 @@ public struct GraphicsSettingsState
     /// <summary>Escala de render URP (0.6–1).</summary>
     public float RenderScale;
 
-    /// <summary>Distancia de sombras de la luz principal, en metros.</summary>
+    /// <summary>Distancia de sombras bloqueada a 50 m delante de la cámara.</summary>
     public float ShadowDistance;
 
     /// <summary>Cascadas de sombra (1–4). No está en el menú; va con el último Normal/Baja.</summary>
@@ -42,7 +42,7 @@ public struct GraphicsSettingsState
     /// <summary>0 = Off, 1 = FXAA, 2 = SMAA.</summary>
     public int AntiAliasing;
 
-    /// <summary>Far clip de las cámaras de juego, en metros.</summary>
+    /// <summary>Far clip bloqueado al mapa completo. No es configurable.</summary>
     public float FarClip;
 
     /// <summary>Sombras de luces adicionales.</summary>
@@ -79,17 +79,26 @@ public static class GameSettings
     /// <summary>Escala de render de Normal / máximo del slider.</summary>
     public const float GraphicsMaxRenderScale = 1f;
 
-    /// <summary>Distancia de sombras de Baja, en metros.</summary>
-    public const float GraphicsMinShadowDistance = 20f;
+    /// <summary>Sombras dinámicas solo en lo visible, 50 m al frente. No hay slider ni preset que lo cambie.</summary>
+    public const float GraphicsLockedShadowDistance = 50f;
 
-    /// <summary>Tope del slider de sombras, en metros.</summary>
-    public const float GraphicsMaxShadowDistance = 80f;
+    /// <summary>Alias histórico; la distancia de sombras ya no es un rango.</summary>
+    public const float GraphicsMinShadowDistance = GraphicsLockedShadowDistance;
 
-    /// <summary>Far clip de Baja, en metros.</summary>
-    public const float GraphicsMinFarClip = 300f;
+    /// <summary>Alias histórico; la distancia de sombras ya no es un rango.</summary>
+    public const float GraphicsMaxShadowDistance = GraphicsLockedShadowDistance;
 
-    /// <summary>Far clip de Normal, en metros.</summary>
-    public const float GraphicsMaxFarClip = 1000f;
+    /// <summary>Alias histórico; Normal usa la distancia bloqueada.</summary>
+    public const float GraphicsNormalShadowDistance = GraphicsLockedShadowDistance;
+
+    /// <summary>Far clip fijo: todo el mapa. No hay slider ni preset que lo cambie.</summary>
+    public const float GraphicsLockedFarClip = 10000f;
+
+    /// <summary>Alias histórico; el far clip ya no es un rango.</summary>
+    public const float GraphicsMinFarClip = GraphicsLockedFarClip;
+
+    /// <summary>Alias histórico; el far clip ya no es un rango.</summary>
+    public const float GraphicsMaxFarClip = GraphicsLockedFarClip;
 
     const float MinDebugTimeScale = 0.25f;
     const float MaxDebugTimeScale = 1f;
@@ -312,17 +321,11 @@ public static class GameSettings
                 PlayerPrefs.GetFloat(GraphicsRenderScaleKey, defaults.RenderScale),
                 GraphicsMinRenderScale,
                 GraphicsMaxRenderScale),
-            ShadowDistance = Mathf.Clamp(
-                PlayerPrefs.GetFloat(GraphicsShadowDistanceKey, defaults.ShadowDistance),
-                GraphicsMinShadowDistance,
-                GraphicsMaxShadowDistance),
+            ShadowDistance = GraphicsLockedShadowDistance,
             ShadowCascadeCount = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsCascadeKey, defaults.ShadowCascadeCount), 1, 4),
             SoftShadows = PlayerPrefs.GetInt(GraphicsSoftShadowsKey, defaults.SoftShadows ? 1 : 0) != 0,
             AntiAliasing = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsAntiAliasingKey, defaults.AntiAliasing), 0, 2),
-            FarClip = Mathf.Clamp(
-                PlayerPrefs.GetFloat(GraphicsFarClipKey, defaults.FarClip),
-                GraphicsMinFarClip,
-                GraphicsMaxFarClip),
+            FarClip = GraphicsLockedFarClip,
             AdditionalLightShadows = PlayerPrefs.GetInt(GraphicsExtraShadowsKey, defaults.AdditionalLightShadows ? 1 : 0) != 0,
             Ssao = PlayerPrefs.GetInt(GraphicsSsaoKey, defaults.Ssao ? 1 : 0) != 0,
         };
@@ -375,12 +378,12 @@ public static class GameSettings
             {
                 Preset = GraphicsQualityPreset.Low,
                 RenderScale = GraphicsMinRenderScale,
-                ShadowDistance = GraphicsMinShadowDistance,
+                ShadowDistance = GraphicsLockedShadowDistance,
                 ShadowCascadeCount = 1,
                 SoftShadows = false,
                 AntiAliasing = 0,
-                FarClip = GraphicsMinFarClip,
-                AdditionalLightShadows = false,
+                FarClip = GraphicsLockedFarClip,
+                AdditionalLightShadows = true,
                 Ssao = false,
             };
         }
@@ -389,11 +392,11 @@ public static class GameSettings
         {
             Preset = GraphicsQualityPreset.Normal,
             RenderScale = GraphicsMaxRenderScale,
-            ShadowDistance = 50f,
+            ShadowDistance = GraphicsLockedShadowDistance,
             ShadowCascadeCount = 4,
             SoftShadows = true,
             AntiAliasing = 0,
-            FarClip = GraphicsMaxFarClip,
+            FarClip = GraphicsLockedFarClip,
             AdditionalLightShadows = true,
             Ssao = true,
         };
@@ -409,9 +412,7 @@ public static class GameSettings
 
         var expected = GetPresetState(preset);
         return Approximately(state.RenderScale, expected.RenderScale)
-            && Approximately(state.ShadowDistance, expected.ShadowDistance)
             && state.AntiAliasing == expected.AntiAliasing
-            && Approximately(state.FarClip, expected.FarClip)
             && state.AdditionalLightShadows == expected.AdditionalLightShadows
             && state.Ssao == expected.Ssao;
     }
@@ -447,10 +448,10 @@ public static class GameSettings
     static GraphicsSettingsState SanitizeGraphics(GraphicsSettingsState state)
     {
         state.RenderScale = Mathf.Clamp(state.RenderScale, GraphicsMinRenderScale, GraphicsMaxRenderScale);
-        state.ShadowDistance = Mathf.Clamp(state.ShadowDistance, GraphicsMinShadowDistance, GraphicsMaxShadowDistance);
+        state.ShadowDistance = GraphicsLockedShadowDistance;
         state.ShadowCascadeCount = Mathf.Clamp(state.ShadowCascadeCount, 1, 4);
         state.AntiAliasing = Mathf.Clamp(state.AntiAliasing, 0, 2);
-        state.FarClip = Mathf.Clamp(state.FarClip, GraphicsMinFarClip, GraphicsMaxFarClip);
+        state.FarClip = GraphicsLockedFarClip;
         return state;
     }
 

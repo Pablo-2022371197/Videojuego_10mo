@@ -156,7 +156,8 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `PauseMenuView` | UI | Canvas de pausa: Continuar, Configuración (resolución, calidad gráfica Normal/Baja/Personalizado, avanzadas con tooltips, teclas, hitboxes y velocidad x0.25–x1) y Salir. |
 | `SoftParticleFactory` | VFX | Bursts de billboard suave (cura, pickup, sangre, pared, dodge). |
 | `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen, gráficos URP (`settings.graphics.*`), overlay de hitboxes, velocidad de debug y overrides de Input System. |
-| `GraphicsQualityApplier` | Systems | Escribe render scale, sombras, AA, far clip y SSAO sobre el URP activo y las cámaras. |
+| `GraphicsQualityApplier` | Systems | Escribe render scale, AA y SSAO sobre el URP activo. Far clip fijo a 10000. Sombras dinámicas fijas a 50 m al frente. |
+| `LightningStrikeLight` | VFX | Sigue la partícula del rayo con una Point Light real. Sombras duras a resolución baja solo si el destello está visible a ≤50 m. |
 | `AdditiveSceneLoader` | Systems | En bootstrap: aplica settings, carga PlayerSandbox, Level_Arena y BossSandbox, crea la pausa y el overlay de debug. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |
 | `BossCombatConfig` | Enemies | CloseAttack01/02/03, FarAttack01, despegue y hang en el aire de Close03/Far01 y rangos/velocidades de chase (asset en `Data/`). |
@@ -184,7 +185,7 @@ Definidas en [`Assets/Input/InputSystem_Actions.inputactions`](../Input/InputSys
 
 **TestCamera:** no usa estas acciones. WASD / mouse / Q-E en el propio script. Play en **Open Map Workspace** o **Open Boss Workspace**; clic en Game.
 
-**Pausa:** Escape (o Start en mando) abre el menú, también al jugar `Volcan.unity` a solas. Configuración guarda resolución, pantalla completa, **calidad gráfica** (Normal / Baja / Personalizado; Opciones avanzadas con sliders en vivo y tooltips al hover), overlay de hitboxes, velocidad de debug (x0.25–x1) y rebinds de Move/Attack/LockOn/Dodge/Heal en PlayerPrefs. Escape en avanzadas vuelve a Configuración; en Configuración vuelve al menú; en la raíz reanuda. Attack sale solo de la acción (el click izquierdo es el binding por defecto, reasignable).
+**Pausa:** Escape (o Start en mando) abre el menú, también al jugar `Volcan.unity` a solas. Configuración guarda resolución, pantalla completa, **calidad gráfica** (Normal / Baja / Personalizado; Opciones avanzadas con sliders en vivo y tooltips al hover; la distancia de dibujado cubre todo el mapa y las sombras dinámicas cubren 50 m al frente, ambos fijos), overlay de hitboxes, velocidad de debug (x0.25–x1) y rebinds de Move/Attack/LockOn/Dodge/Heal en PlayerPrefs. Escape en avanzadas vuelve a Configuración; en Configuración vuelve al menú; en la raíz reanuda. Attack sale solo de la acción (el click izquierdo es el binding por defecto, reasignable).
 
 **Hitboxes (debug):** F3 o Configuración → Mostrar hitboxes. Cuerpo de entidades con `Health` en alambre blanco (vértices con cruz); hitbox de daño en rojo solo mientras está activa (ventana del golpe). No usa el botón Gizmos de Game view. F3 se ignora durante un rebind. En Depuración, **Velocidad** (x0.25 a x1, pasos de 0.25) ralentiza el juego al Continuar para ver la ventana del golpe.
 

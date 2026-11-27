@@ -11,7 +11,7 @@ using UnityEngine.Rendering.Universal;
 public static class GraphicsQualityApplier
 {
     /// <summary>
-    /// Aplica escala, sombras, AA, far clip y SSAO. Si no hay URP, registra y sale.
+    /// Aplica escala, AA y SSAO. Far clip y distancia de sombras quedan fijos.
     /// </summary>
     public static void Apply(GraphicsSettingsState state)
     {
@@ -23,7 +23,7 @@ public static class GraphicsQualityApplier
         }
 
         urp.renderScale = state.RenderScale;
-        urp.shadowDistance = state.ShadowDistance;
+        urp.shadowDistance = GameSettings.GraphicsLockedShadowDistance;
         urp.shadowCascadeCount = Mathf.Clamp(state.ShadowCascadeCount, 1, 4);
         SetInternalPipelineBool(urp, "supportsAdditionalLightShadows", state.AdditionalLightShadows);
         SetInternalPipelineBool(urp, "supportsSoftShadows", state.SoftShadows);
@@ -42,7 +42,7 @@ public static class GraphicsQualityApplier
             if (!camera.TryGetComponent<UniversalAdditionalCameraData>(out var extra))
                 continue;
 
-            camera.farClipPlane = state.FarClip;
+            camera.farClipPlane = GameSettings.GraphicsLockedFarClip;
             extra.antialiasing = ToAntialiasingMode(state.AntiAliasing);
             extra.antialiasingQuality = AntialiasingQuality.Medium;
         }
