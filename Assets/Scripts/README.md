@@ -53,7 +53,7 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 | `ThirdPersonCameraConfig.asset` | `ThirdPersonCameraConfig` | Distancia, pivote, sensibilidad, límites de pitch. |
 | `LockOnConfig.asset` | `LockOnConfig` | Rango de lock (15 m), barra de jefe (20 m), flick de cambio, barra overhead (5 m, fade) y ancla de cámara (`ScreenAnchorNormalizedY`). |
 | `CombatConfig.asset` | `CombatConfig` | Daño y ventana de hitbox del Arcángel en tiempo **normalizado del clip**. No retocar a ojo: están medidas contra su animación. |
-| `BossCombatConfig.asset` | `BossCombatConfig` | CloseAttack01/02/03 (valores afinados a mano), FarAttack01 (32 dmg, 10 m, hitbox 0.45–0.65), despegue y hang en el aire de Close03/Far01 (0–1 del clip) y banda de locomoción (hold 3.2 / approach 3.6 / retreat 2.2 m). |
+| `BossCombatConfig.asset` | `BossCombatConfig` | CloseAttack01/02/03 y FarAttack01 (valores del Inspector), despegue y hang en el aire de Close03/Far01 y banda de locomoción. |
 | `HealthBarTrailConfig.asset` | `HealthBarTrailConfig` | Hold, duración del recorte y color del rastro blancuzco de las barras de vida. |
 
 ## Flujo en runtime (Archangel)
@@ -115,8 +115,8 @@ LockOnTarget                → marca dummy o jefe como objetivo (Aim Height = p
 Health                      → HP; al 0 se destruye dummy y jefe; el cuerpo del jugador se queda
 BossAttack                  → close attacks en rango; FarAttack01 solo con chase (4–10 m, arco 5 m / −35°);
                             → CloseAttack03 sube 4 m y slamea en HitboxStart; recoil visual al daño.
-BossMotor                   → yaw al jugador siempre; tras el pad, Idle / WalkBack / WalkForward (lean 20°).
-BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arma el chase para siempre.
+BossMotor                   → yaw al jugador siempre; Volcán arma chase a 20 m; sandbox solo al pisar el pad. Y de terreno.
+BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe (sandbox); pisarlo arma el chase y apaga el pad.
 ```
 
 ## Scripts principales
@@ -132,10 +132,10 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `MovementConfig` | Player | Velocidad y velocidad de giro (asset en `Data/`). |
 | `AnimationPreviewHotkeys` | Player | Teclas 0-9 para probar clips; vuelve a idle con CrossFade (excepto `archangel_die` / `archangel_hit`). |
 | `PlayerAttack` | Combat | Click → `archangel_attack00` / `archangel_attack01`; combo; hitbox normalizada; `movementUnlockNormalizedTime` suelta movimiento y giro; `CancelAttackForDodge`. |
-| `SwordHitbox` | Combat | Caja trigger en el hueso de la hoja del jugador, ajustada al AABB de `Archangel_Light_W`. Cápsula en `Bone_Weapon_L/R` del jefe, alineada a los vértices skinned. Un hit de daño por swing; el jefe solo daña al jugador (token compartido entre las dos espadas). |
+| `SwordHitbox` | Combat | Caja trigger en el hueso de la hoja del jugador (AABB +20% de largo, ancho ×2). Cápsula en `Bone_Weapon_L/R` del jefe. Un hit de daño por swing; el jefe solo daña al jugador. |
 | `DamageHitbox` | Combat | Marcador en el collider de daño; el overlay de debug lo pinta en rojo si está activo. |
 | `CombatDebugDrawer` | Combat | Overlay de hitboxes (F3 / Configuración): cuerpo en blanco, daño en rojo. |
-| `CombatConfig` | Combat | Daño y ventana de hitbox (asset en `Data/`). |
+| `CombatConfig` | Combat | Daño y ventana de hitbox (asset en `Data/`). Attack01 dura tres frames más que el fin del asset. |
 | `Health` | Combat | Vida compartida. Dummy y jefe: `destroyOnDeath`. Jugador: 100 HP, no se destruye; `Heal` no revive. Jefe: 300 HP. |
 | `DamageZone` | Combat | Cuadrado rojo: 10 daño al entrar y cada segundo. Solo el jugador. Prefab `Prefabs/Items/DamagePad`. |
 | `HealPickup` | Combat | Brillo verde azulado: suma 3 cargas, burst teal y desaparece (no cura al recoger). Prefab `Prefabs/Items/HealGlow`. |
@@ -156,15 +156,15 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `PauseMenuView` | UI | Canvas de pausa: Continuar, Configuración (resolución, calidad gráfica Normal/Baja/Personalizado, avanzadas con tooltips, teclas, hitboxes y velocidad x0.25–x1) y Salir. |
 | `SoftParticleFactory` | VFX | Bursts de billboard suave (cura, pickup, sangre, pared, dodge). |
 | `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen, gráficos URP (`settings.graphics.*`), overlay de hitboxes, velocidad de debug y overrides de Input System. |
-| `GraphicsQualityApplier` | Systems | Escribe render scale, AA y SSAO sobre el URP activo. Far clip fijo a 10000. Sombras dinámicas fijas a 50 m al frente. |
-| `SsaoWarmupOverlay` | Systems | Al encender SSAO cubre el 3D de negro ~1 s (no el menú de pausa) para ocultar el parpadeo de texturas. |
+| `GraphicsQualityApplier` | Systems | Escribe render scale, AA y SSAO (Intensity 0 = off, sin apagar la feature) sobre el URP activo. Far clip fijo a 10000. Sombras dinámicas fijas a 50 m al frente. |
+| `SsaoWarmupOverlay` | Systems | Al iniciar o al cambiar SSAO cubre el 3D de negro ~1.5 s (no el HUD ni el menú de pausa) por el historial del pass. |
 | `LightningStrikeLight` | VFX | Sigue la partícula del rayo con una Point Light real. Sombras duras a resolución baja solo si el destello está visible a ≤50 m. |
 | `AdditiveSceneLoader` | Systems | En bootstrap: aplica settings, carga PlayerSandbox, Level_Arena y BossSandbox, crea la pausa y el overlay de debug. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |
 | `BossCombatConfig` | Enemies | CloseAttack01/02/03, FarAttack01, despegue y hang en el aire de Close03/Far01 y rangos/velocidades de chase (asset en `Data/`). |
 | `BossAttack` | Enemies | Close en rango; FarAttack01 con chase; slam de CloseAttack03; inclinación de CloseAttack02/FarAttack01; recoil al daño. |
-| `BossMotor` | Enemies | Rigidbody kinematic. Yaw al jugador. Tras `ArmChase`, camina / retrocede / idle. Lean 20° en WalkForward. |
-| `BossChasePad` | Enemies | Trigger delante del jefe. Una pisada arma el chase y apaga el pad. |
+| `BossMotor` | Enemies | Rigidbody kinematic. Yaw al jugador. Volcán: chase a 20 m. Sandbox: solo el pad. Y de terreno. Lean 20° en WalkForward. |
+| `BossChasePad` | Enemies | Trigger delante del jefe (sandbox). Una pisada arma el chase y apaga el pad. |
 
 ## Input (acciones relevantes)
 
@@ -181,6 +181,7 @@ Definidas en [`Assets/Input/InputSystem_Actions.inputactions`](../Input/InputSys
 | **Pause** | **Escape** / **Start** (menú: Continuar, Configuración, Salir) |
 | **Sprint** | Misma tecla **Shift** con interacción **Hold** (reservado; correr no implementado) |
 | **F3** (debug, no es acción) | Enciende/apaga el overlay de hitboxes. También hay un toggle en Configuración → Depuración. Se guarda en PlayerPrefs. |
+| **Ctrl+Alt+S** (menú, oculto) | Desde MainMenu carga el sandbox (`SampleScene` → PlayerSandbox + arena + jefe). |
 
 **Dodge:** solo si el ataque ya desbloqueó movimiento (`movementUnlockNormalizedTime`). Sin WASD, esquiva hacia donde mira el modelo. Con WASD, hacia input relativo a cámara. El **desplazamiento** bloquea motor y ataques; la **vuelta de inclinación** puede durar más y no bloquea golpes.
 

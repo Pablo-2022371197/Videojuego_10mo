@@ -618,7 +618,7 @@ public sealed class SwordHitbox : MonoBehaviour
     }
 
     /// <summary>
-    /// Caja en el hueso raíz de la hoja, AABB de la malla alargado un 20% hacia la punta.
+    /// Caja en el hueso raíz de la hoja: largo +20% hacia la punta y el ancho al doble.
     /// </summary>
     static void FitBoxToBlade(Transform hitboxTransform, Renderer bladeRenderer)
     {
@@ -655,8 +655,15 @@ public sealed class SwordHitbox : MonoBehaviour
             longest = 2;
 
         const float lengthScale = 1.2f;
+        const float widthScale = 2f;
         var extra = size[longest] * (lengthScale - 1f);
         size[longest] *= lengthScale;
+        for (var axis = 0; axis < 3; axis++)
+        {
+            if (axis == longest)
+                continue;
+            size[axis] *= widthScale;
+        }
 
         var center = bounds.center;
         var originalExtent = bounds.extents[longest];

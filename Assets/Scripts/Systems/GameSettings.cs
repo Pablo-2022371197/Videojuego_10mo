@@ -48,7 +48,7 @@ public struct GraphicsSettingsState
     /// <summary>Sombras de luces adicionales.</summary>
     public bool AdditionalLightShadows;
 
-    /// <summary>Feature SSAO del renderer activo.</summary>
+    /// <summary>SSAO con intensidad &gt; 0. La feature del renderer se deja activa.</summary>
     public bool Ssao;
 }
 
@@ -351,23 +351,38 @@ public static class GameSettings
 
     /// <summary>
     /// Guarda y aplica el estado al URP y a las cámaras.
+    /// Cubre el mundo si SSAO cambia de encendido a apagado o al revés.
     /// </summary>
     public static void ApplyGraphics(GraphicsSettingsState state)
     {
         state = SanitizeGraphics(state);
         SaveGraphics(state);
-        var enablingSsao = state.Ssao && !GraphicsQualityApplier.IsSsaoEnabled();
-        if (enablingSsao)
-            SsaoWarmupOverlay.CoverWorld();
+        CoverSsaoIfToggled(state.Ssao);
         GraphicsQualityApplier.Apply(state);
     }
 
     /// <summary>
     /// Aplica el estado guardado (o Normal) al pipeline.
+    /// Cubre el mundo al arrancar o cargar escena si SSAO queda on o se está apagando.
     /// </summary>
     public static void ApplyGraphics()
     {
-        GraphicsQualityApplier.Apply(LoadGraphics());
+        var state = LoadGraphics();
+        CoverSsaoOnSceneApply(state.Ssao);
+        GraphicsQualityApplier.Apply(state);
+    }
+
+    static void CoverSsaoIfToggled(bool willBeOn)
+    {
+        if (willBeOn != GraphicsQualityApplier.IsSsaoEnabled())
+            SsaoWarmupOverlay.CoverWorld();
+    }
+
+    static void CoverSsaoOnSceneApply(bool willBeOn)
+    {
+        var wasOn = GraphicsQualityApplier.IsSsaoEnabled();
+        if (willBeOn || wasOn)
+            SsaoWarmupOverlay.CoverWorld();
     }
 
     /// <summary>

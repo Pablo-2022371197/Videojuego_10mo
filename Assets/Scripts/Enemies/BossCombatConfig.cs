@@ -99,7 +99,7 @@ public sealed class BossCombatConfig : ScriptableObject
 
     [Header("Far Attack 01")]
     [Tooltip("Clip: Armature_Attack Alternate 01_full. Solo con chase, fuera de close y dentro de 10 m.")]
-    [SerializeField] BossAttackMove farAttack01 = new BossAttackMove(32, 10f, 1f, 0.45f, 0.65f);
+    [SerializeField] BossAttackMove farAttack01 = new BossAttackMove();
 
     [Tooltip("Cuándo despega (0–1 del clip). Más alto = más tiempo en el suelo. Si no cabe junto al hang antes de Hitbox Start, se recorta el hang.")]
     [SerializeField, Range(0f, 1f)] float farAttack01AirRiseStartNormalized = 0f;

@@ -7,9 +7,19 @@ using UnityEngine.Rendering.Universal;
 /// <summary>
 /// Escribe el estado de gráficos sobre el URP activo y las cámaras de juego.
 /// No cambia Quality Level; un solo pipeline.
+/// SSAO se apaga poniendo Intensity a 0 (la feature sigue activa para no reconstruir el renderer).
 /// </summary>
 public static class GraphicsQualityApplier
 {
+    const float DefaultSsaoIntensity = 0.4f;
+    const float SsaoOffEpsilon = 0.001f;
+
+    static readonly BindingFlags SettingsFlags =
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    static float _enabledIntensity = DefaultSsaoIntensity;
+    static bool _hasEnabledIntensity;
+
     /// <summary>
     /// Aplica escala, AA y SSAO. Far clip y distancia de sombras quedan fijos.
     /// </summary>
@@ -32,7 +42,7 @@ public static class GraphicsQualityApplier
     }
 
     /// <summary>
-    /// True si alguna feature SSAO del renderer activo está encendida.
+    /// True si alguna feature SSAO del renderer activo tiene intensidad &gt; 0.
     /// </summary>
     public static bool IsSsaoEnabled()
     {
@@ -51,7 +61,11 @@ public static class GraphicsQualityApplier
             for (var f = 0; f < features.Count; f++)
             {
                 var feature = features[f];
-                if (feature != null && IsSsaoFeature(feature) && feature.isActive)
+                if (feature == null || !IsSsaoFeature(feature))
+                    continue;
+                if (TryGetSsaoIntensity(feature, out var intensity) && intensity > SsaoOffEpsilon)
+                    return true;
+                if (!TryGetSsaoIntensity(feature, out _) && feature.isActive)
                     return true;
             }
         }
@@ -95,15 +109,101 @@ public static class GraphicsQualityApplier
                 var feature = features[f];
                 if (feature == null || !IsSsaoFeature(feature))
                     continue;
-                if (feature.isActive == enabled)
+
+                if (!feature.isActive && enabled)
+                {
+                    feature.SetActive(true);
+                    dirty = true;
+                }
+
+                if (!TryGetSsaoIntensity(feature, out var current))
+                {
+                    if (feature.isActive != enabled)
+                    {
+                        feature.SetActive(enabled);
+                        dirty = true;
+                    }
+
                     continue;
-                feature.SetActive(enabled);
+                }
+
+                if (current > SsaoOffEpsilon)
+                {
+                    _enabledIntensity = current;
+                    _hasEnabledIntensity = true;
+                }
+
+                var target = enabled
+                    ? (_hasEnabledIntensity ? _enabledIntensity : DefaultSsaoIntensity)
+                    : 0f;
+                if (Mathf.Abs(current - target) <= SsaoOffEpsilon)
+                    continue;
+
+                if (!TrySetSsaoIntensity(feature, target))
+                    continue;
+
+                feature.Create();
                 dirty = true;
             }
 
             if (dirty)
                 data.SetDirty();
         }
+    }
+
+    static bool TryGetSsaoIntensity(ScriptableRendererFeature feature, out float intensity)
+    {
+        intensity = 0f;
+        if (!TryGetSsaoSettings(feature, out var settingsField, out var settings) || settings == null)
+            return false;
+
+        var intensityField = FindIntensityField(settings.GetType());
+        if (intensityField == null || intensityField.FieldType != typeof(float))
+            return false;
+
+        intensity = (float)intensityField.GetValue(settings);
+        return true;
+    }
+
+    static bool TrySetSsaoIntensity(ScriptableRendererFeature feature, float intensity)
+    {
+        if (!TryGetSsaoSettings(feature, out var settingsField, out var settings) || settings == null)
+            return false;
+
+        var intensityField = FindIntensityField(settings.GetType());
+        if (intensityField == null || intensityField.FieldType != typeof(float))
+            return false;
+
+        intensityField.SetValue(settings, intensity);
+        if (settingsField != null && settings.GetType().IsValueType)
+            settingsField.SetValue(feature, settings);
+
+        return true;
+    }
+
+    static bool TryGetSsaoSettings(
+        ScriptableRendererFeature feature,
+        out FieldInfo settingsField,
+        out object settings)
+    {
+        settingsField = feature.GetType().GetField("m_Settings", SettingsFlags)
+            ?? feature.GetType().GetField("settings", SettingsFlags);
+        settings = settingsField != null ? settingsField.GetValue(feature) : null;
+        if (settings != null)
+            return true;
+
+        var property = feature.GetType().GetProperty("settings", SettingsFlags);
+        if (property == null)
+            return false;
+
+        settings = property.GetValue(feature);
+        return settings != null;
+    }
+
+    static FieldInfo FindIntensityField(System.Type settingsType)
+    {
+        return settingsType.GetField("Intensity", SettingsFlags)
+            ?? settingsType.GetField("intensity", SettingsFlags);
     }
 
     static bool IsSsaoFeature(ScriptableRendererFeature feature)
@@ -161,6 +261,7 @@ public static class GraphicsQualityApplier
         snapshot.SoftShadows = urp.supportsSoftShadows;
         snapshot.SsaoFeatures = new List<ScriptableRendererFeature>();
         snapshot.SsaoActive = new List<bool>();
+        snapshot.SsaoIntensity = new List<float>();
 
         var list = urp.rendererDataList;
         for (var i = 0; i < list.Length; i++)
@@ -175,6 +276,8 @@ public static class GraphicsQualityApplier
                     continue;
                 snapshot.SsaoFeatures.Add(feature);
                 snapshot.SsaoActive.Add(feature.isActive);
+                snapshot.SsaoIntensity.Add(
+                    TryGetSsaoIntensity(feature, out var intensity) ? intensity : -1f);
             }
         }
 
@@ -205,6 +308,13 @@ public static class GraphicsQualityApplier
                 continue;
             var active = i < snapshot.SsaoActive.Count && snapshot.SsaoActive[i];
             feature.SetActive(active);
+            if (snapshot.SsaoIntensity != null
+                && i < snapshot.SsaoIntensity.Count
+                && snapshot.SsaoIntensity[i] >= 0f)
+            {
+                TrySetSsaoIntensity(feature, snapshot.SsaoIntensity[i]);
+                feature.Create();
+            }
         }
     }
 }
@@ -237,4 +347,7 @@ public struct GraphicsPipelineSnapshot
 
     /// <summary>isActive de cada feature SSAO, en el mismo orden.</summary>
     public List<bool> SsaoActive;
+
+    /// <summary>Intensity de cada feature SSAO, o -1 si no se pudo leer.</summary>
+    public List<float> SsaoIntensity;
 }

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Placa en el suelo frente al jefe. Al pisarla el Arcángel arma el chase de forma permanente.
+/// Placa en el suelo frente al jefe (sandbox). Al pisarla arma el chase; mientras no se pise, el jefe no persigue.
 /// No es hija del jefe: se queda en el mundo cuando él camina.
 /// </summary>
 [DisallowMultipleComponent]

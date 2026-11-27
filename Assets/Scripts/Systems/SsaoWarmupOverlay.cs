@@ -2,13 +2,14 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Cubre el mundo (no el menú Overlay) con negro al encender SSAO, mientras el renderer recalienta.
+/// Cubre el mundo (no el menú Overlay) con negro al iniciar o al cambiar SSAO,
+/// mientras el historial del pass se calienta.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class SsaoWarmupOverlay : MonoBehaviour
 {
     const int SortOrder = -100;
-    const float HoldSeconds = 1.1f;
+    const float HoldSeconds = 1.5f;
     const float FadeSeconds = 0.25f;
 
     static SsaoWarmupOverlay _instance;

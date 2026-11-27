@@ -41,7 +41,7 @@ public sealed class BossAttack : MonoBehaviour
     const float FarAttackDivePitchDegrees = 35f;
     const float SlamRiseMeters = 4f;
     const float CloseAttack03AnimLeadNormalized = 0.20f;
-    const float HitboxRadiusScale = 1.75f;
+    const float HitboxRadiusScale = 2f;
 
     [SerializeField] BossCombatConfig combatConfig;
     [SerializeField] Animator animator;
@@ -395,8 +395,14 @@ public sealed class BossAttack : MonoBehaviour
     /// </summary>
     void BeginFarAttackArc()
     {
-        _arcRestY = motor != null ? motor.RestY : transform.position.y;
         _arcStart = transform.position;
+        if (motor != null)
+        {
+            motor.RefreshRestY();
+            _arcRestY = motor.RestY;
+        }
+        else
+            _arcRestY = transform.position.y;
         _arcStart.y = _arcRestY;
 
         if (motor != null)
@@ -418,7 +424,7 @@ public sealed class BossAttack : MonoBehaviour
         var maxTravel = FarAttackRiseMeters / Mathf.Tan(FarAttackDivePitchDegrees * Mathf.Deg2Rad);
         var travel = Mathf.Min(playerDist, maxTravel);
         _arcLand = _arcStart + dir * travel;
-        _arcLand.y = _arcRestY;
+        _arcLand.y = motor != null ? motor.SampleGroundY(_arcLand) : _arcRestY;
     }
 
     /// <summary>
@@ -426,6 +432,8 @@ public sealed class BossAttack : MonoBehaviour
     /// </summary>
     void BeginSlamArc()
     {
+        if (motor != null)
+            motor.RefreshRestY();
         _arcRestY = motor != null ? motor.RestY : transform.position.y;
         _arcStart = transform.position;
         _arcStart.y = _arcRestY;

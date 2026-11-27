@@ -8,12 +8,14 @@ using UnityEngine.UI;
 /// <summary>
 /// Pantalla de inicio: el arcángel a la derecha, el título a la izquierda y Jugar / Configuración.
 /// El botón elegido se aplasta, como si se estuviera presionando.
+/// Ctrl+Alt+S (oculto) abre el sandbox del jugador.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-200)]
 public sealed class MainMenuView : MonoBehaviour
 {
     const string GameSceneName = "Volcan";
+    const string SandboxSceneName = "SampleScene";
     const string IdleStateName = "archangel_lobbyStand00";
 
     static readonly Color Parchment = new Color(0.78f, 0.7f, 0.58f, 1f);
@@ -59,10 +61,16 @@ public sealed class MainMenuView : MonoBehaviour
     }
 
     /// <summary>
-    /// Escape o B cierra Configuración y vuelve a Jugar.
+    /// Ctrl+Alt+S entra al sandbox. Escape o B cierra Configuración y vuelve a Jugar.
     /// </summary>
     void Update()
     {
+        if (!_busy && SandboxHotkeyPressed())
+        {
+            EnterSandbox();
+            return;
+        }
+
         if (!_settingsOpen || _cancel == null || !_cancel.WasPressedThisFrame())
             return;
 
@@ -108,10 +116,15 @@ public sealed class MainMenuView : MonoBehaviour
         var bodies = angel.GetComponentsInChildren<Rigidbody>(true);
         for (var i = 0; i < bodies.Length; i++)
         {
-            bodies[i].linearVelocity = Vector3.zero;
-            bodies[i].angularVelocity = Vector3.zero;
-            bodies[i].isKinematic = true;
-            bodies[i].useGravity = false;
+            var body = bodies[i];
+            if (!body.isKinematic)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+
+            body.isKinematic = true;
+            body.useGravity = false;
         }
 
         angel.transform.position = new Vector3(0f, 0f, 0f);
@@ -387,6 +400,32 @@ public sealed class MainMenuView : MonoBehaviour
         var screen = VolcanoLoadingScreen.Create();
         DontDestroyOnLoad(screen.gameObject);
         screen.Begin(GameSceneName);
+    }
+
+    /// <summary>
+    /// Carga SampleScene, que monta PlayerSandbox + arena + jefe en aditivo.
+    /// </summary>
+    void EnterSandbox()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        SceneManager.LoadScene(SandboxSceneName, LoadSceneMode.Single);
+    }
+
+    /// <summary>
+    /// True el frame en que se pulsa Ctrl+Alt+S (izquierda o derecha).
+    /// </summary>
+    static bool SandboxHotkeyPressed()
+    {
+        var keyboard = Keyboard.current;
+        if (keyboard == null)
+            return false;
+
+        var ctrl = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+        var alt = keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed;
+        return ctrl && alt && keyboard.sKey.wasPressedThisFrame;
     }
 
     /// <summary>

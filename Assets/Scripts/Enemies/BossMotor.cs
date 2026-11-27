@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Yaw hacia el jugador siempre. Tras armar chase, camina / retrocede / idle en XZ
-/// según la banda de <see cref="BossCombatConfig"/>. Sin root motion.
+/// Yaw hacia el jugador siempre. El chase se arma a 20 m si no hay pad;
+/// si hay <see cref="BossChasePad"/> (sandbox), solo al pisarlo.
+/// El Y sigue el terreno. Sin root motion.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(40)]
@@ -16,6 +17,9 @@ public sealed class BossMotor : MonoBehaviour
 
     const float CrossFadeDuration = 0.15f;
     const float WalkForwardLeanDegrees = 20f;
+    const float DetectDistance = 20f;
+    const float GroundProbeUp = 8f;
+    const float GroundProbeDown = 24f;
 
     enum LocoBand
     {
@@ -28,22 +32,25 @@ public sealed class BossMotor : MonoBehaviour
     [SerializeField] Animator animator;
     [SerializeField] Health health;
 
+    readonly RaycastHit[] _groundHits = new RaycastHit[16];
+
     Rigidbody _body;
     PlayerMotor _player;
     LocoBand _band = LocoBand.Hold;
     string _locoState = BossAttack.IdleStateName;
     bool _chaseArmed;
+    bool _armByProximity;
     bool _attackLocksLocomotion;
     bool _freezeYaw;
     float _restY;
 
-    /// <summary>True tras pisar el pad de chase (permanente).</summary>
+    /// <summary>True tras armar chase (pad o 20 m). Permanente.</summary>
     public bool ChaseArmed => _chaseArmed;
 
     /// <summary>El Arcángel, o null si aún no está en escena.</summary>
     public PlayerMotor Player => _player;
 
-    /// <summary>Y del suelo capturada al arrancar (arena plana).</summary>
+    /// <summary>Y del suelo actual (se actualiza al caminar).</summary>
     public float RestY => _restY;
 
     /// <summary>
@@ -67,10 +74,19 @@ public sealed class BossMotor : MonoBehaviour
 
         EnsureRigidbody();
         _restY = transform.position.y;
+        RefreshRestY();
     }
 
     /// <summary>
-    /// Arma el chase de forma permanente (el pad lo llama una vez).
+    /// Sin pad en escena (Volcán) el chase se arma a 20 m. Con pad, solo el pad.
+    /// </summary>
+    void Start()
+    {
+        _armByProximity = FindFirstObjectByType<BossChasePad>() == null;
+    }
+
+    /// <summary>
+    /// Arma el chase de forma permanente (pad o detección a 20 m).
     /// </summary>
     public void ArmChase()
     {
@@ -122,6 +138,61 @@ public sealed class BossMotor : MonoBehaviour
     }
 
     /// <summary>
+    /// Muestrea el terreno en XZ y actualiza <see cref="RestY"/>.
+    /// </summary>
+    public void RefreshRestY()
+    {
+        if (TrySampleGroundY(transform.position, out var y))
+            _restY = y;
+    }
+
+    /// <summary>
+    /// Y del suelo en esa posición XZ, o la Y actual si no hay impacto.
+    /// </summary>
+    public float SampleGroundY(Vector3 worldPosition)
+    {
+        return TrySampleGroundY(worldPosition, out var y) ? y : worldPosition.y;
+    }
+
+    /// <summary>
+    /// Raycast hacia abajo ignorando el propio collider y al jugador.
+    /// </summary>
+    public bool TrySampleGroundY(Vector3 worldPosition, out float y)
+    {
+        y = worldPosition.y;
+        var origin = worldPosition + Vector3.up * GroundProbeUp;
+        var count = Physics.RaycastNonAlloc(
+            origin,
+            Vector3.down,
+            _groundHits,
+            GroundProbeUp + GroundProbeDown,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+
+        var best = float.PositiveInfinity;
+        var found = false;
+        for (var i = 0; i < count; i++)
+        {
+            var hit = _groundHits[i];
+            var col = hit.collider;
+            if (col == null)
+                continue;
+            if (col.transform.IsChildOf(transform))
+                continue;
+            if (col.GetComponentInParent<PlayerMotor>() != null)
+                continue;
+            if (hit.distance >= best)
+                continue;
+
+            best = hit.distance;
+            y = hit.point.y;
+            found = true;
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// Yaw en Update; CrossFade de locomoción si el chase está armado y no hay golpe.
     /// </summary>
     void Update()
@@ -133,6 +204,7 @@ public sealed class BossMotor : MonoBehaviour
             return;
 
         CachePlayer();
+        TryArmChaseByProximity();
         UpdateLocomotionAnimation();
     }
 
@@ -148,12 +220,31 @@ public sealed class BossMotor : MonoBehaviour
             return;
 
         CachePlayer();
+        TryArmChaseByProximity();
         ApplyYaw(Time.fixedDeltaTime);
 
         if (!_chaseArmed || _attackLocksLocomotion)
             return;
 
         ApplyHorizontalMove(Time.fixedDeltaTime);
+    }
+
+    /// <summary>
+    /// Latch permanente a 20 m XZ. No corre si hay pad de chase en la escena.
+    /// </summary>
+    void TryArmChaseByProximity()
+    {
+        if (!_armByProximity || _chaseArmed || _player == null)
+            return;
+
+        var playerHealth = _player.GetComponent<Health>();
+        if (playerHealth != null && !playerHealth.IsAlive)
+            return;
+
+        var toPlayer = _player.transform.position - transform.position;
+        toPlayer.y = 0f;
+        if (toPlayer.sqrMagnitude <= DetectDistance * DetectDistance)
+            ArmChase();
     }
 
     /// <summary>
@@ -176,7 +267,7 @@ public sealed class BossMotor : MonoBehaviour
     }
 
     /// <summary>
-    /// Avanza o retrocede en XZ sin pasarse de la distancia de hold.
+    /// Avanza o retrocede en XZ sin pasarse de la distancia de hold. Y sigue el terreno.
     /// </summary>
     void ApplyHorizontalMove(float deltaTime)
     {
@@ -210,7 +301,14 @@ public sealed class BossMotor : MonoBehaviour
         }
 
         var next = transform.position + delta;
-        next.y = _restY;
+        if (TrySampleGroundY(next, out var groundY))
+        {
+            next.y = groundY;
+            _restY = groundY;
+        }
+        else
+            next.y = _restY;
+
         if (_body != null)
             _body.MovePosition(next);
         else
@@ -255,6 +353,7 @@ public sealed class BossMotor : MonoBehaviour
 
     /// <summary>
     /// Histéresis: Forward hasta hold, Back hasta hold, Hold sale por approach/retreat.
+    /// Sin tope de distancia: si el jugador se aleja, sigue en Forward.
     /// </summary>
     void UpdateBand(float distance)
     {
@@ -302,10 +401,11 @@ public sealed class BossMotor : MonoBehaviour
     }
 
     /// <summary>
-    /// Deja Y en reposo sin tocar XZ (fin de salto / slam).
+    /// Deja Y en el suelo actual sin tocar XZ (fin de salto / slam).
     /// </summary>
     void SnapToRestY()
     {
+        RefreshRestY();
         var p = transform.position;
         p.y = _restY;
         SetRootPosition(p);

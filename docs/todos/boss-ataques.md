@@ -1,6 +1,6 @@
 # FarAttack01 y CloseAttack03 (salto / slam)
 
-Valores de close en `Assets/Data/BossCombatConfig.asset` (afinados a mano): CloseAttack02 hitbox **0.45–0.65**; CloseAttack03 daño **42**, rango **3 m**, cooldown **1.5 s**, hitbox **0.62–0.68**.
+Valores de close en `Assets/Data/BossCombatConfig.asset` (afinados a mano): Close01 **26 / 3 m / 0.8 s / 0.35–0.6**; Close02 **26 / 4 m / 0.8 s / 0.45–0.65**; Close03 **42 / 2.5 m / 1.5 s / 0.62–0.68**.
 
 ## Far Attack 01
 

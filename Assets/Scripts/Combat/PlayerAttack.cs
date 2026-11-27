@@ -49,6 +49,7 @@ public sealed class PlayerAttack : MonoBehaviour
     int _swingId;
     float _comboWindowRemaining;
     float _attackLockUntil;
+    float _attack01HitboxEndNormalized = 0.34f;
     bool _comboQueued;
 
     /// <summary>
@@ -90,6 +91,8 @@ public sealed class PlayerAttack : MonoBehaviour
 
         if (swordHitbox != null)
             swordHitbox.Configure(combatConfig, transform);
+
+        CacheAttack01HitboxEnd();
     }
 
     /// <summary>
@@ -159,7 +162,7 @@ public sealed class PlayerAttack : MonoBehaviour
     }
 
     /// <summary>
-    /// Activa la hitbox entre startDelay y fin del clip menos endLead.
+    /// Activa la hitbox en la ventana del config. Attack01 cierra tres frames más tarde.
     /// </summary>
     void UpdateHitboxWindow()
     {
@@ -174,6 +177,8 @@ public sealed class PlayerAttack : MonoBehaviour
 
         var startNorm = combatConfig != null ? combatConfig.HitboxStartNormalized : 0.15f;
         var endNorm = combatConfig != null ? combatConfig.HitboxEndNormalized : 0.85f;
+        if (stateInfo.IsName(AttackStateNames[1]))
+            endNorm = _attack01HitboxEndNormalized;
         if (endNorm < startNorm)
             endNorm = startNorm;
 
@@ -181,6 +186,33 @@ public sealed class PlayerAttack : MonoBehaviour
         var normalizedTime = stateInfo.normalizedTime;
         var active = normalizedTime >= startNorm && normalizedTime <= endNorm;
         swordHitbox.SetHitboxActive(active);
+    }
+
+    /// <summary>
+    /// El segundo golpe cierra tres frames más tarde que <see cref="CombatConfig.HitboxEndNormalized"/>.
+    /// </summary>
+    void CacheAttack01HitboxEnd()
+    {
+        const float ExtraFrames = 3f;
+        var endNorm = combatConfig != null ? combatConfig.HitboxEndNormalized : 0.34f;
+        var extra = ExtraFrames / 56f;
+        var clips = animator != null && animator.runtimeAnimatorController != null
+            ? animator.runtimeAnimatorController.animationClips
+            : null;
+        if (clips != null)
+        {
+            for (var i = 0; i < clips.Length; i++)
+            {
+                var clip = clips[i];
+                if (clip == null || clip.name != AttackStateNames[1] || clip.length < 0.0001f)
+                    continue;
+                var fps = clip.frameRate > 0.01f ? clip.frameRate : 30f;
+                extra = ExtraFrames / (fps * clip.length);
+                break;
+            }
+        }
+
+        _attack01HitboxEndNormalized = Mathf.Min(1f, endNorm + extra);
     }
 
     /// <summary>
