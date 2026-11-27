@@ -50,7 +50,8 @@ public sealed class TestFlyCamera : MonoBehaviour
     void OnDisable()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
-        SetCursorLocked(false);
+        if (FindFirstObjectByType<ThirdPersonFollowCamera>() == null)
+            SetCursorLocked(false);
     }
 
     void Start()

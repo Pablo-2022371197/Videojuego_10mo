@@ -17,6 +17,10 @@ public class BK_FreeCamera : MonoBehaviour
 
     void Update()
     {
+        var cam = GetComponent<Camera>();
+        if (cam == null || !cam.enabled)
+            return;
+
         var fastMode = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         var movementSpeed = fastMode ? this.fastMovementSpeed : this.movementSpeed;
 
@@ -89,7 +93,8 @@ public class BK_FreeCamera : MonoBehaviour
 
     void OnDisable()
     {
-        StopLooking();
+        if (looking)
+            StopLooking();
     }
     public void StartLooking()
     {

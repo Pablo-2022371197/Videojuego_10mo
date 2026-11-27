@@ -35,7 +35,8 @@ public sealed class CameraInputReader : MonoBehaviour
     }
 
     /// <summary>
-    /// Activa solo Look. El mapa Player lo habilita el jugador para no apagar Move/Attack.
+    /// Activa solo Look. No se apaga en OnDisable: Disable() del asset project-wide
+    /// dejaría sin mouse a todo el juego si esta cámara se desactiva.
     /// </summary>
     void OnEnable()
     {
@@ -46,15 +47,7 @@ public sealed class CameraInputReader : MonoBehaviour
     }
 
     /// <summary>
-    /// Desactiva Look al apagar este componente (p. ej. al salir de Play).
-    /// </summary>
-    void OnDisable()
-    {
-        _lookAction?.Disable();
-    }
-
-    /// <summary>
-    /// Copia el valor Vector2 de Look para que ThirdPersonFollowCamera lo use.
+    /// Copia Look (stick / pointer) y, si el clic de Attack anuló Pointer/delta, usa el mouse.
     /// </summary>
     void Update()
     {
@@ -64,6 +57,15 @@ public sealed class CameraInputReader : MonoBehaviour
             return;
         }
 
+        if (_lookAction != null && !_lookAction.enabled)
+            _lookAction.Enable();
+
         LookInput = _lookAction != null ? _lookAction.ReadValue<Vector2>() : Vector2.zero;
+        if (LookInput.sqrMagnitude >= 0.0001f)
+            return;
+
+        var mouse = Mouse.current;
+        if (mouse != null)
+            LookInput = mouse.delta.ReadValue();
     }
 }

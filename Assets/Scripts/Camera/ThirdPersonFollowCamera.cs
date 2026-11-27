@@ -38,12 +38,7 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     /// </summary>
     void Start()
     {
-        if (followTarget == null)
-        {
-            var player = GameObject.Find("Archangel");
-            if (player != null)
-                followTarget = player.transform;
-        }
+        ResolveFollowTarget();
 
         if (playerLockOn == null && followTarget != null)
             playerLockOn = followTarget.GetComponentInParent<PlayerLockOn>();
@@ -63,10 +58,16 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
 
     /// <summary>
     /// Acumula yaw/pitch con el mouse cuando no hay lock-on.
+    /// El ataque no bloquea la cámara: solo el lock-on deja de usar Look.
     /// </summary>
     void Update()
     {
-        if (GamePause.IsPaused || inputReader == null || IsLockOnActive())
+        if (GamePause.IsPaused)
+            return;
+
+        ApplyCursorLock(true);
+
+        if (inputReader == null || IsLockOnActive())
             return;
 
         var look = inputReader.LookInput;
@@ -169,6 +170,26 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     }
 
     bool IsLockOnActive() => playerLockOn != null && playerLockOn.IsLocked;
+
+    /// <summary>
+    /// Sigue la raíz con Rigidbody/PlayerMotor, no un hueso animado (el FBX tiene varios "Archangel").
+    /// </summary>
+    void ResolveFollowTarget()
+    {
+        if (followTarget == null)
+        {
+            var player = GameObject.Find("Archangel");
+            if (player != null)
+                followTarget = player.transform;
+        }
+
+        if (followTarget == null)
+            return;
+
+        var motor = followTarget.GetComponentInParent<PlayerMotor>();
+        if (motor != null)
+            followTarget = motor.transform;
+    }
 
     /// <summary>
     /// Ajusta pitch para que el objetivo quede en la altura de pantalla deseada (p. ej. 3/5 del alto).
