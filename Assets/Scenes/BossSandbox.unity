@@ -770,6 +770,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: ImmortalDemonic
       objectReference: {fileID: 0}
+    - target: {fileID: 1492931902351236565, guid: f16ecd4437b0e544a936677d63da6277, type: 3}
+      propertyPath: maxHealth
+      value: 300
+      objectReference: {fileID: 0}
     - target: {fileID: 1741699783611430044, guid: f16ecd4437b0e544a936677d63da6277, type: 3}
       propertyPath: m_Material
       value: 

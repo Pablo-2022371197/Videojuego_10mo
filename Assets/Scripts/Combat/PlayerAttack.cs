@@ -97,10 +97,7 @@ public sealed class PlayerAttack : MonoBehaviour
     /// </summary>
     void Start()
     {
-        if (swordHitbox == null)
-            swordHitbox = SwordHitbox.EnsureOnArchangel(transform, combatConfig);
-        else
-            swordHitbox.Configure(combatConfig, transform);
+        swordHitbox = SwordHitbox.EnsureOnArchangel(transform, combatConfig);
     }
 
     /// <summary>

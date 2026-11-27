@@ -34,7 +34,7 @@ public sealed class LockOnConfig : ScriptableObject
     /// Recorrido de mouse (px) de un flick marcado para cambiar de objetivo.
     /// Movimientos suaves por debajo no cuentan.
     /// </summary>
-    [field: SerializeField, Min(1f)] public float SwitchMouseLookThreshold { get; private set; } = 100f;
+    [field: SerializeField, Min(1f)] public float SwitchMouseLookThreshold { get; private set; } = 120f;
 
     /// <summary>Deflexión del stick derecho para un flick de cambio de objetivo.</summary>
     [field: SerializeField, Range(0.1f, 1f)] public float SwitchStickLookThreshold { get; private set; } = 0.45f;
@@ -46,13 +46,25 @@ public sealed class LockOnConfig : ScriptableObject
     [field: SerializeField, Min(0f)] public float SwitchCooldownSeconds { get; private set; } = 0.2f;
 
     /// <summary>
-    /// Metros extra de distancia (vs el lock actual) que duplican el umbral de flick.
-    /// El más cercano sigue con el umbral base; el lejano en la misma dirección pide más gesto.
+    /// Metros extra (vs el lock actual) que duplican el umbral de flick.
+    /// Más bajo = el lejano en la misma dirección pide un gesto más marcado.
     /// </summary>
-    [field: SerializeField, Min(1f)] public float SwitchFarTargetExtraMeters { get; private set; } = 5f;
+    [field: SerializeField, Min(1f)] public float SwitchFarTargetExtraMeters { get; private set; } = 3f;
 
     /// <summary>Tope del multiplicador de umbral hacia un objetivo más lejano.</summary>
-    [field: SerializeField, Min(1f)] public float SwitchFarTargetMaxMultiplier { get; private set; } = 2.5f;
+    [field: SerializeField, Min(1f)] public float SwitchFarTargetMaxMultiplier { get; private set; } = 3.5f;
+
+    /// <summary>
+    /// Separación mínima en pantalla (px) para saltar a otro objetivo.
+    /// Sube si el candidato está más lejos; evita quitar el lock a uno cercano alineado.
+    /// </summary>
+    [field: SerializeField, Min(8f)] public float SwitchMinScreenPixels { get; private set; } = 80f;
+
+    /// <summary>
+    /// Alineación mínima del flick con el offset en pantalla (0–1, 1 = misma dirección).
+    /// El lejano exige un cono más estrecho.
+    /// </summary>
+    [field: SerializeField, Range(0.1f, 0.9f)] public float SwitchAlignmentMin { get; private set; } = 0.4f;
 
     /// <summary>Distancia XZ para mostrar la barra overhead de un enemigo no-jefe.</summary>
     [field: SerializeField, Min(0.5f)] public float OverheadHealthDistance { get; private set; } = 5f;

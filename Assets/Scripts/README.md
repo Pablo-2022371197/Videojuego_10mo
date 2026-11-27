@@ -61,7 +61,7 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 ```text
 PlayerInputReader (-50)     → MoveInput, Attack, LockOn, Dodge, Heal (R / D-pad Up)
         ↓
-PlayerLockOn (-40)          → Q fija el LockOnTarget más cercano; con lock, un gesto de Look cambia al más cercano en esa dirección; suelta al alejarse
+PlayerLockOn (-40)          → Q fija el LockOnTarget más cercano; con lock, Look cambia de objetivo (prioriza al cercano); suelta al alejarse
 PlayerMotor                 → Rigidbody + WASD relativo a cámara (strafe en lock; desliza en paredes; se para al morir)
 PlayerDodge (+100 Fixed)    → esquive; inclinación procedural; bloquea motor/ataques solo durante el desplazamiento
 PlayerAttack (+50)          → un click = un golpe; combo; hitbox por tiempo normalizado; lock de locomoción hasta movementUnlock
@@ -132,14 +132,14 @@ BossChasePad                → cubo 1.6 m a 2.2 m delante del jefe; pisarlo arm
 | `MovementConfig` | Player | Velocidad y velocidad de giro (asset en `Data/`). |
 | `AnimationPreviewHotkeys` | Player | Teclas 0-9 para probar clips; vuelve a idle con CrossFade (excepto `archangel_die` / `archangel_hit`). |
 | `PlayerAttack` | Combat | Click → `archangel_attack00` / `archangel_attack01`; combo; hitbox normalizada; `movementUnlockNormalizedTime` suelta movimiento y giro; `CancelAttackForDodge`. |
-| `SwordHitbox` | Combat | Cápsula trigger en la hoja (jugador) o en `Bone_Weapon_L/R` (jefe). El jefe alinea la cápsula a los vértices skinned de la espada, no al dummy `Mesh_Base`. Un hit de daño por swing; el jefe solo daña al jugador (token compartido entre las dos espadas). |
+| `SwordHitbox` | Combat | Caja trigger en el hueso de la hoja del jugador, ajustada al AABB de `Archangel_Light_W`. Cápsula en `Bone_Weapon_L/R` del jefe, alineada a los vértices skinned. Un hit de daño por swing; el jefe solo daña al jugador (token compartido entre las dos espadas). |
 | `DamageHitbox` | Combat | Marcador en el collider de daño; el overlay de debug lo pinta en rojo si está activo. |
 | `CombatDebugDrawer` | Combat | Overlay de hitboxes (F3 / Configuración): cuerpo en blanco, daño en rojo. |
 | `CombatConfig` | Combat | Daño y ventana de hitbox (asset en `Data/`). |
 | `Health` | Combat | Vida compartida. Dummy y jefe: `destroyOnDeath`. Jugador: 100 HP, no se destruye; `Heal` no revive. Jefe: 300 HP. |
 | `DamageZone` | Combat | Cuadrado rojo: 10 daño al entrar y cada segundo. Solo el jugador. Prefab `Prefabs/Items/DamagePad`. |
 | `HealPickup` | Combat | Brillo verde azulado: suma 3 cargas, burst teal y desaparece (no cura al recoger). Prefab `Prefabs/Items/HealGlow`. |
-| `PlayerLockOn` | Combat | Q fija el más cercano. Con lock, un gesto de Look (mouse/stick) salta al más cercano en esa dirección de pantalla. |
+| `PlayerLockOn` | Combat | Q fija el más cercano. Con lock, un gesto de Look cambia de objetivo: el cercano pesa más; el lejano alineado pide más flick. |
 | `LockOnConfig` | Combat | Distancias, flick de cambio, barra overhead (5 m, fade) y despliegue de barra de jefe (asset en `Data/`). |
 | `LockOnTarget` | Combat | Punto de apuntado (`Aim Height`) para cámara y retícula. |
 | `CameraInputReader` | Camera | Acción **Look**. |

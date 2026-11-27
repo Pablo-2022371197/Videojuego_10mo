@@ -478,9 +478,7 @@ public sealed class BossAttack : MonoBehaviour
         if (norm < riseEnd)
         {
             var span = Mathf.Max(0.0001f, riseEnd - riseStart);
-            var t = Mathf.Clamp01((norm - riseStart) / span);
-            var inv = 1f - t;
-            t = 1f - inv * inv;
+            var t = EaseInOut(Mathf.Clamp01((norm - riseStart) / span));
             var p = _arcStart;
             p.y = Mathf.Lerp(_arcRestY, peakY, t);
             motor.SetRootPosition(p);
@@ -526,9 +524,7 @@ public sealed class BossAttack : MonoBehaviour
         else if (norm < riseEnd)
         {
             var span = Mathf.Max(0.0001f, riseEnd - riseStart);
-            var t = Mathf.Clamp01((norm - riseStart) / span);
-            var inv = 1f - t;
-            t = 1f - inv * inv;
+            var t = EaseInOut(Mathf.Clamp01((norm - riseStart) / span));
             p.y = Mathf.Lerp(_arcRestY, peakY, t);
         }
         else if (norm < hangEnd)
@@ -548,7 +544,7 @@ public sealed class BossAttack : MonoBehaviour
 
     /// <summary>
     /// Reparte suelo, subida, hang y descenso para aterrizar en HitboxStart.
-    /// Recorta despegue y hang si no caben antes del impacto.
+    /// El despegue y una subida visible tienen prioridad; el hang se recorta si no cabe.
     /// </summary>
     static void ResolveAirArcTimes(
         float hitboxStartNormalized,
@@ -559,19 +555,27 @@ public sealed class BossAttack : MonoBehaviour
         out float riseEnd,
         out float hangEnd)
     {
-        const float minRise = 0.04f;
+        const float minRise = 0.12f;
         const float minDive = 0.05f;
         var impact = Mathf.Clamp01(hitboxStartNormalized);
-        var room = Mathf.Max(0f, impact - minRise - minDive);
-        var hang = Mathf.Clamp(hangNormalized, 0f, room);
-        var maxRiseStart = Mathf.Max(0f, impact - hang - minRise - minDive);
+        var maxRiseStart = Mathf.Max(0f, impact - minRise - minDive);
         riseStart = Mathf.Clamp(riseStartNormalized, 0f, maxRiseStart);
+        var hangRoom = Mathf.Max(0f, impact - riseStart - minRise - minDive);
+        var hang = Mathf.Clamp(hangNormalized, 0f, hangRoom);
         var window = Mathf.Max(minRise + minDive, impact - riseStart - hang);
         var riseSpan = Mathf.Clamp(window * riseFraction, minRise, window - minDive);
         riseEnd = riseStart + riseSpan;
         hangEnd = riseEnd + hang;
         if (hangEnd > impact - minDive)
             hangEnd = Mathf.Max(riseEnd, impact - minDive);
+    }
+
+    /// <summary>
+    /// Arranque y frenado suaves (smoothstep). El ease-out anterior cubría casi toda la altura al inicio.
+    /// </summary>
+    static float EaseInOut(float t)
+    {
+        return t * t * (3f - 2f * t);
     }
 
     /// <summary>

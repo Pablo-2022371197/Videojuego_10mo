@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Toggle de lock-on: Q fija el <see cref="LockOnTarget"/> vivo más cercano.
-/// Con lock activo, un gesto de Look cambia al más cercano en esa dirección de pantalla.
+/// Con lock activo, un gesto de Look cambia de objetivo: prioriza al más cercano;
+/// el lejano en la misma dirección pide más alineación y más gesto.
 /// Suelta lock al alejarse más allá de <see cref="LockOnConfig.BreakDistance"/>.
 /// </summary>
 [DisallowMultipleComponent]
@@ -159,7 +160,7 @@ public sealed class PlayerLockOn : MonoBehaviour
     }
 
     /// <summary>
-    /// Un gesto de Look (mouse o stick) salta al enemigo más cercano en esa dirección de pantalla.
+    /// Un gesto de Look salta de objetivo. El lejano en la misma dirección exige más flick y más separación en pantalla.
     /// </summary>
     void TrySwitchFromLook()
     {
@@ -223,11 +224,9 @@ public sealed class PlayerLockOn : MonoBehaviour
         if (next == null)
             return;
 
-        var required = isStick
-            ? stickThreshold * GetFarTargetThresholdMultiplier(next)
-            : mouseThreshold * GetFarTargetThresholdMultiplier(next);
+        var required = (isStick ? stickThreshold : mouseThreshold) * GetFarTargetThresholdMultiplier(next);
         if (isStick)
-            required = Mathf.Min(required, 0.95f);
+            required = Mathf.Min(required, 1f);
 
         if (flickStrength < required)
             return;
@@ -253,8 +252,8 @@ public sealed class PlayerLockOn : MonoBehaviour
         if (extra <= 0.5f)
             return 1f;
 
-        var extraMeters = config != null ? config.SwitchFarTargetExtraMeters : 5f;
-        var maxMult = config != null ? config.SwitchFarTargetMaxMultiplier : 2.5f;
+        var extraMeters = config != null ? config.SwitchFarTargetExtraMeters : 3f;
+        var maxMult = config != null ? config.SwitchFarTargetMaxMultiplier : 3.5f;
         if (extraMeters < 0.01f)
             extraMeters = 0.01f;
 
@@ -262,7 +261,8 @@ public sealed class PlayerLockOn : MonoBehaviour
     }
 
     /// <summary>
-    /// Candidato vivo en rango, delante de cámara, en la dirección del flick; el más cercano en XZ.
+    /// Candidato vivo en rango, delante de cámara, en el cono del flick.
+    /// El cercano gana; el lejano alineado con el lock actual casi no cuenta.
     /// </summary>
     LockOnTarget FindTargetInLookDirection(Vector2 look)
     {
@@ -278,11 +278,15 @@ public sealed class PlayerLockOn : MonoBehaviour
             return null;
 
         var currentScreen = _viewCamera.WorldToScreenPoint(_currentTarget.AimWorldPoint);
+        var currentDist = GetHorizontalDistance(_currentTarget.transform.position);
         var maxDist = config != null ? config.MaxDistance : 15f;
         var maxSqr = maxDist * maxDist;
+        var extraMeters = config != null ? config.SwitchFarTargetExtraMeters : 3f;
+        var basePixels = config != null ? config.SwitchMinScreenPixels : 80f;
+        var baseAlign = config != null ? config.SwitchAlignmentMin : 0.4f;
         var origin = transform.position;
         LockOnTarget best = null;
-        var bestSqr = float.MaxValue;
+        var bestScore = float.NegativeInfinity;
 
         var targets = FindObjectsByType<LockOnTarget>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         for (var i = 0; i < targets.Length; i++)
@@ -306,13 +310,34 @@ public sealed class PlayerLockOn : MonoBehaviour
                 continue;
 
             var offset = new Vector2(screen.x - currentScreen.x, screen.y - currentScreen.y);
-            if (Vector2.Dot(offset, flick) <= 0f)
+            var offsetMag = offset.magnitude;
+            if (offsetMag < 8f)
                 continue;
 
-            if (sqr >= bestSqr)
+            var alignment = Vector2.Dot(offset / offsetMag, flick);
+            if (alignment <= 0f)
                 continue;
 
-            bestSqr = sqr;
+            var candidateDist = Mathf.Sqrt(sqr);
+            var extra = candidateDist - currentDist;
+            var farT = extra <= 0.25f ? 0f : Mathf.Clamp01(extra / (extraMeters * 1.5f));
+            var alignmentMin = Mathf.Lerp(baseAlign, 0.82f, farT);
+            if (alignment < alignmentMin)
+                continue;
+
+            var minPixels = Mathf.Lerp(basePixels, basePixels * 2.2f, farT);
+            if (offsetMag < minPixels)
+                continue;
+
+            var proximity = 1f / (1f + candidateDist);
+            var score = alignment * proximity;
+            if (extra > 0.25f)
+                score /= 1f + extra / extraMeters;
+
+            if (score <= bestScore)
+                continue;
+
+            bestScore = score;
             best = target;
         }
 

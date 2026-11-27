@@ -82,10 +82,10 @@ public sealed class BossCombatConfig : ScriptableObject
     [Tooltip("Clip: Armature_Spell A Alternate_full. Afinar hitbox con F3; no copiar la ventana del 01.")]
     [SerializeField] BossAttackMove closeAttack03 = new BossAttackMove();
 
-    [Tooltip("Fracción del clip en la que empieza a elevarse. 0 = despega al inicio del golpe.")]
+    [Tooltip("Cuándo despega (0–1 del clip). Más alto = más tiempo en el suelo. Si no cabe junto al hang antes de Hitbox Start, se recorta el hang.")]
     [SerializeField, Range(0f, 1f)] float closeAttack03AirRiseStartNormalized = 0f;
 
-    [Tooltip("Fracción del clip en el pico antes de bajar. 0 = cae en cuanto llega arriba. El impacto sigue en Hitbox Start.")]
+    [Tooltip("Tiempo en el pico (0–1 del clip) antes de bajar. Se recorta si el despegue tarda y no cabe antes de Hitbox Start.")]
     [SerializeField, Range(0f, 1f)] float closeAttack03AirHangNormalized = 0f;
 
     [Tooltip("Desplazamiento de cámara al aterrizar, en metros. 0.1 casi no se ve; 0.25–0.4 se siente.")]
@@ -101,10 +101,10 @@ public sealed class BossCombatConfig : ScriptableObject
     [Tooltip("Clip: Armature_Attack Alternate 01_full. Solo con chase, fuera de close y dentro de 10 m.")]
     [SerializeField] BossAttackMove farAttack01 = new BossAttackMove(32, 10f, 1f, 0.45f, 0.65f);
 
-    [Tooltip("Fracción del clip en la que empieza a elevarse. 0 = despega al inicio del golpe.")]
+    [Tooltip("Cuándo despega (0–1 del clip). Más alto = más tiempo en el suelo. Si no cabe junto al hang antes de Hitbox Start, se recorta el hang.")]
     [SerializeField, Range(0f, 1f)] float farAttack01AirRiseStartNormalized = 0f;
 
-    [Tooltip("Fracción del clip en el pico antes de bucear. 0 = bucea en cuanto llega arriba. El aterrizaje sigue en Hitbox Start.")]
+    [Tooltip("Tiempo en el pico (0–1 del clip) antes de bucear. Se recorta si el despegue tarda y no cabe antes de Hitbox Start.")]
     [SerializeField, Range(0f, 1f)] float farAttack01AirHangNormalized = 0f;
 
     [Header("Locomotion")]

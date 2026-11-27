@@ -13,18 +13,20 @@ MonoBehaviour:
   m_Name: LockOnConfig
   m_EditorClassIdentifier: Assembly-CSharp::LockOnConfig
   <MaxDistance>k__BackingField: 15
-  <BreakDistance>k__BackingField: 18
+  <BreakDistance>k__BackingField: 20
   <MaxAngleFromCameraForward>k__BackingField: 70
   <YawSmoothSpeed>k__BackingField: 10
   <PitchSmoothSpeed>k__BackingField: 10
   <ScreenAnchorNormalizedY>k__BackingField: 0.6
   <BreakAngleGraceFrames>k__BackingField: 8
-  <SwitchMouseLookThreshold>k__BackingField: 100
+  <SwitchMouseLookThreshold>k__BackingField: 120
   <SwitchStickLookThreshold>k__BackingField: 0.45
   <SwitchLookDeadzone>k__BackingField: 0.2
   <SwitchCooldownSeconds>k__BackingField: 0.2
-  <SwitchFarTargetExtraMeters>k__BackingField: 5
-  <SwitchFarTargetMaxMultiplier>k__BackingField: 2.5
+  <SwitchFarTargetExtraMeters>k__BackingField: 3
+  <SwitchFarTargetMaxMultiplier>k__BackingField: 3.5
+  <SwitchMinScreenPixels>k__BackingField: 80
+  <SwitchAlignmentMin>k__BackingField: 0.4
   <OverheadHealthDistance>k__BackingField: 5
   <OverheadBarWorldOffset>k__BackingField: 0.55
   <OverheadBarFadeSeconds>k__BackingField: 0.25

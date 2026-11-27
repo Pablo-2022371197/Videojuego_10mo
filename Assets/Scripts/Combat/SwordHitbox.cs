@@ -2,10 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Trigger en la hoja de la espada: aplica daño una vez por swing a objetos con <see cref="Health"/>.
+/// Trigger en la hoja: caja en el Arcángel, cápsula en el jefe. Daño una vez por swing a <see cref="Health"/>.
 /// </summary>
 [DisallowMultipleComponent]
-[RequireComponent(typeof(CapsuleCollider))]
 [RequireComponent(typeof(DamageHitbox))]
 public sealed class SwordHitbox : MonoBehaviour
 {
@@ -23,25 +22,26 @@ public sealed class SwordHitbox : MonoBehaviour
     [SerializeField] bool playerOnly;
     [SerializeField] int damageOverride;
 
-    CapsuleCollider _collider;
+    Collider _collider;
     int _swingId;
     SwingHitToken _hitToken;
     bool _hasPlayedWallVfxThisSwing;
     float _restRadius = -1f;
+    Vector3 _restBoxSize;
+    bool _hasRestBoxSize;
 
     /// <summary>True mientras el collider de la hoja está encendido.</summary>
     public bool IsHitboxActive => _collider != null && _collider.enabled;
 
     /// <summary>Collider de daño de este golpe, o null si aún no hay Awake.</summary>
-    public CapsuleCollider HitboxCollider => _collider;
+    public Collider HitboxCollider => _collider;
 
     /// <summary>
     /// Cachea el collider y lo deja apagado.
     /// </summary>
     void Awake()
     {
-        _collider = GetComponent<CapsuleCollider>();
-        _collider.isTrigger = true;
+        BindCollider();
         EnsureHitboxRigidbody(gameObject);
         if (GetComponent<DamageHitbox>() == null)
             gameObject.AddComponent<DamageHitbox>();
@@ -55,6 +55,28 @@ public sealed class SwordHitbox : MonoBehaviour
         }
 
         SetHitboxActive(false);
+    }
+
+    /// <summary>
+    /// Prefiere la caja del jugador; si no hay, la cápsula del jefe.
+    /// </summary>
+    void BindCollider()
+    {
+        Collider next = GetComponent<BoxCollider>();
+        if (next == null)
+            next = GetComponent<CapsuleCollider>();
+        if (next == null)
+            next = GetComponent<Collider>();
+
+        if (next != _collider)
+        {
+            _collider = next;
+            _restRadius = -1f;
+            _hasRestBoxSize = false;
+        }
+
+        if (_collider != null)
+            _collider.isTrigger = true;
     }
 
     /// <summary>
@@ -106,19 +128,48 @@ public sealed class SwordHitbox : MonoBehaviour
     }
 
     /// <summary>
-    /// Escala el radio de la cápsula respecto al ajuste de la hoja. 1 = ancho original.
+    /// Escala el ancho de la hoja respecto al ajuste original. 1 = ancho original.
+    /// Cápsula: radio. Caja: los dos ejes que no son el largo.
     /// </summary>
     public void SetRadiusScale(float scale)
     {
         if (_collider == null)
-            _collider = GetComponent<CapsuleCollider>();
+            BindCollider();
         if (_collider == null)
             return;
 
-        if (_restRadius < 0f)
-            _restRadius = _collider.radius;
+        var safe = Mathf.Max(0.01f, scale);
+        if (_collider is CapsuleCollider capsule)
+        {
+            if (_restRadius < 0f)
+                _restRadius = capsule.radius;
+            capsule.radius = _restRadius * safe;
+            return;
+        }
 
-        _collider.radius = _restRadius * Mathf.Max(0.01f, scale);
+        if (_collider is BoxCollider box)
+        {
+            if (!_hasRestBoxSize)
+            {
+                _restBoxSize = box.size;
+                _hasRestBoxSize = true;
+            }
+
+            var size = _restBoxSize;
+            var longest = 0;
+            if (size.y >= size.x && size.y >= size.z)
+                longest = 1;
+            else if (size.z >= size.x && size.z >= size.y)
+                longest = 2;
+
+            if (longest != 0)
+                size.x = _restBoxSize.x * safe;
+            if (longest != 1)
+                size.y = _restBoxSize.y * safe;
+            if (longest != 2)
+                size.z = _restBoxSize.z * safe;
+            box.size = size;
+        }
     }
 
     /// <summary>
@@ -242,25 +293,10 @@ public sealed class SwordHitbox : MonoBehaviour
     }
 
     /// <summary>
-    /// Busca la malla de espada y crea el hijo <c>SwordHitbox</c> si no existe.
+    /// Busca la malla de espada y crea o reajusta el hijo <c>SwordHitbox</c> como caja.
     /// </summary>
     public static SwordHitbox EnsureOnArchangel(Transform archangelRoot, CombatConfig combatConfig)
     {
-        var existing = archangelRoot.GetComponentInChildren<SwordHitbox>(true);
-        if (existing != null)
-        {
-            var parentName = existing.transform.parent != null
-                ? existing.transform.parent.name
-                : string.Empty;
-            if (!IsBodyMeshName(parentName))
-            {
-                existing.Configure(combatConfig, archangelRoot);
-                return existing;
-            }
-
-            Object.Destroy(existing.gameObject);
-        }
-
         var bladeRenderer = FindBladeRenderer(archangelRoot);
         if (bladeRenderer == null)
         {
@@ -268,9 +304,27 @@ public sealed class SwordHitbox : MonoBehaviour
             return null;
         }
 
+        var existing = archangelRoot.GetComponentInChildren<SwordHitbox>(true);
+        if (existing != null)
+        {
+            var parentName = existing.transform.parent != null
+                ? existing.transform.parent.name
+                : string.Empty;
+            if (IsBodyMeshName(parentName))
+            {
+                Object.Destroy(existing.gameObject);
+            }
+            else
+            {
+                FitBoxToBlade(existing.transform, bladeRenderer);
+                existing.BindCollider();
+                existing.Configure(combatConfig, archangelRoot);
+                return existing;
+            }
+        }
+
         var hitboxGo = new GameObject("SwordHitbox");
-        hitboxGo.transform.SetParent(bladeRenderer.transform, false);
-        FitCapsuleToBlade(hitboxGo.transform, bladeRenderer);
+        FitBoxToBlade(hitboxGo.transform, bladeRenderer);
 
         EnsureHitboxRigidbody(hitboxGo);
 
@@ -564,62 +618,54 @@ public sealed class SwordHitbox : MonoBehaviour
     }
 
     /// <summary>
-    /// Capsule desde el centro del bounds hacia la punta (lejos de la mano / padre).
+    /// Caja en el hueso raíz de la hoja, AABB de la malla alargado un 20% hacia la punta.
     /// </summary>
-    static void FitCapsuleToBlade(Transform hitboxTransform, Renderer bladeRenderer)
+    static void FitBoxToBlade(Transform hitboxTransform, Renderer bladeRenderer)
     {
-        var meshTransform = bladeRenderer.transform;
+        var parent = bladeRenderer.transform;
         var bounds = GetRendererLocalBounds(bladeRenderer);
-
-        var handWorld = meshTransform.parent != null
-            ? meshTransform.parent.position
-            : meshTransform.position;
-
-        var centerWorld = meshTransform.TransformPoint(bounds.center);
-        var awayFromHand = centerWorld - handWorld;
-        if (awayFromHand.sqrMagnitude < 0.000001f)
-            awayFromHand = meshTransform.forward;
-        awayFromHand.Normalize();
-
-        var tipWorld = centerWorld;
-        var maxAlong = float.MinValue;
-        var corners = GetBoundsCornersWorld(bounds, meshTransform);
-        for (var i = 0; i < corners.Length; i++)
+        if (bladeRenderer is SkinnedMeshRenderer skinned && skinned.rootBone != null)
         {
-            var along = Vector3.Dot(corners[i] - centerWorld, awayFromHand);
-            if (along > maxAlong)
-            {
-                maxAlong = along;
-                tipWorld = corners[i];
-            }
+            parent = skinned.rootBone;
+            bounds = skinned.localBounds;
         }
 
-        if (maxAlong < 0.001f)
-            tipWorld = centerWorld + awayFromHand * bounds.extents.magnitude;
+        hitboxTransform.SetParent(parent, false);
+        hitboxTransform.localPosition = Vector3.zero;
+        hitboxTransform.localRotation = Quaternion.identity;
+        hitboxTransform.localScale = Vector3.one;
 
-        var centerLocal = hitboxTransform.InverseTransformPoint(centerWorld);
-        var tipLocal = hitboxTransform.InverseTransformPoint(tipWorld);
-        var segment = tipLocal - centerLocal;
-        var length = segment.magnitude;
-        if (length < 0.01f)
-            length = 0.1f;
+        var capsule = hitboxTransform.GetComponent<CapsuleCollider>();
+        if (capsule != null)
+            Object.DestroyImmediate(capsule);
 
-        var capsule = hitboxTransform.gameObject.AddComponent<CapsuleCollider>();
-        capsule.isTrigger = true;
-        capsule.radius = Mathf.Max(0.02f, Mathf.Min(bounds.extents.x, bounds.extents.y, bounds.extents.z) * 0.35f);
-        capsule.height = Mathf.Max(capsule.radius * 2f, length);
-        capsule.center = (centerLocal + tipLocal) * 0.5f;
+        var box = hitboxTransform.GetComponent<BoxCollider>();
+        if (box == null)
+            box = hitboxTransform.gameObject.AddComponent<BoxCollider>();
 
-        var dir = segment.normalized;
-        var absX = Mathf.Abs(dir.x);
-        var absY = Mathf.Abs(dir.y);
-        var absZ = Mathf.Abs(dir.z);
-        if (absY >= absX && absY >= absZ)
-            capsule.direction = 1;
-        else if (absX >= absZ)
-            capsule.direction = 0;
-        else
-            capsule.direction = 2;
+        var size = bounds.size;
+        size.x = Mathf.Max(0.001f, size.x);
+        size.y = Mathf.Max(0.001f, size.y);
+        size.z = Mathf.Max(0.001f, size.z);
+
+        var longest = 0;
+        if (size.y >= size.x && size.y >= size.z)
+            longest = 1;
+        else if (size.z >= size.x && size.z >= size.y)
+            longest = 2;
+
+        const float lengthScale = 1.2f;
+        var extra = size[longest] * (lengthScale - 1f);
+        size[longest] *= lengthScale;
+
+        var center = bounds.center;
+        var originalExtent = bounds.extents[longest];
+        var tipIsPositive = Mathf.Abs(center[longest] + originalExtent) >= Mathf.Abs(center[longest] - originalExtent);
+        center[longest] += extra * 0.5f * (tipIsPositive ? 1f : -1f);
+
+        box.isTrigger = true;
+        box.center = center;
+        box.size = size;
     }
 
     static Bounds GetRendererLocalBounds(Renderer renderer)
@@ -635,22 +681,5 @@ public sealed class SwordHitbox : MonoBehaviour
             return meshFilter.sharedMesh.bounds;
 
         return bounds;
-    }
-
-    static Vector3[] GetBoundsCornersWorld(Bounds localBounds, Transform meshTransform)
-    {
-        var c = localBounds.center;
-        var e = localBounds.extents;
-        return new[]
-        {
-            meshTransform.TransformPoint(c + new Vector3(e.x, e.y, e.z)),
-            meshTransform.TransformPoint(c + new Vector3(e.x, e.y, -e.z)),
-            meshTransform.TransformPoint(c + new Vector3(e.x, -e.y, e.z)),
-            meshTransform.TransformPoint(c + new Vector3(e.x, -e.y, -e.z)),
-            meshTransform.TransformPoint(c + new Vector3(-e.x, e.y, e.z)),
-            meshTransform.TransformPoint(c + new Vector3(-e.x, e.y, -e.z)),
-            meshTransform.TransformPoint(c + new Vector3(-e.x, -e.y, e.z)),
-            meshTransform.TransformPoint(c + new Vector3(-e.x, -e.y, -e.z)),
-        };
     }
 }
