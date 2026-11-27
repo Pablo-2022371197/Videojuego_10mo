@@ -34,7 +34,7 @@ public sealed class LockOnConfig : ScriptableObject
     /// Recorrido de mouse (px) de un flick marcado para cambiar de objetivo.
     /// Movimientos suaves por debajo no cuentan.
     /// </summary>
-    [field: SerializeField, Min(1f)] public float SwitchMouseLookThreshold { get; private set; } = 50f;
+    [field: SerializeField, Min(1f)] public float SwitchMouseLookThreshold { get; private set; } = 80f;
 
     /// <summary>Deflexión del stick derecho para un flick de cambio de objetivo.</summary>
     [field: SerializeField, Range(0.1f, 1f)] public float SwitchStickLookThreshold { get; private set; } = 0.45f;

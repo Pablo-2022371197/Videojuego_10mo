@@ -23,7 +23,7 @@ Assets/
 ├── UI/                       # Placeholder de sprites/canvas (el código UI está en Scripts/UI)
 ├── personajes/protagonista/  # Modelo FBX, texturas, materiales, Archangel_Preview.controller
 │                             # No tocar source/ (dump del modelo)
-├── personajes/jefe/          # GLB, ImmortalDemonic.controller (idle walk Alternate + attack), cuello (ImmortalDemonic_Mesh)
+├── personajes/jefe/          # GLB, ImmortalDemonic.controller (idle + CloseAttack01/02/03), cuello (ImmortalDemonic_Mesh)
 └── Scripts/
     ├── Player/               # Input, movimiento, dodge, muerte, preview de animaciones
     ├── Combat/               # Ataque, hitbox, vida, lock-on, zona de daño, pickup de cura, overlay debug
@@ -53,7 +53,7 @@ Play: **SampleScene**. Workspaces: **Tools → Scenes → Open Player/Map/Boss W
 | `ThirdPersonCameraConfig.asset` | `ThirdPersonCameraConfig` | Distancia, pivote, sensibilidad, límites de pitch. |
 | `LockOnConfig.asset` | `LockOnConfig` | Rango de lock, flick de cambio, barra overhead (5 m, fade), despliegue de barra de jefe y ancla de cámara (`ScreenAnchorNormalizedY`). |
 | `CombatConfig.asset` | `CombatConfig` | Daño y ventana de hitbox del Arcángel en tiempo **normalizado del clip**. No retocar a ojo: están medidas contra su animación. |
-| `BossCombatConfig.asset` | `BossCombatConfig` | Daño, rango XZ (~4 m), cooldown 1 s y ventana de hitbox del jefe (partida 0.25–0.65; afinar con F3 y velocidad x0.25). No reutiliza las ventanas del Arcángel. |
+| `BossCombatConfig.asset` | `BossCombatConfig` | Tres golpes cercanos (CloseAttack01/02/03), cada uno con daño, rango XZ, cooldown y ventana de hitbox. El 01 ya está afinado (32 dmg, 4 m, 0.35–0.6); 02 y 03 parten de 0.25–0.65. No reutiliza las ventanas del Arcángel. |
 | `HealthBarTrailConfig.asset` | `HealthBarTrailConfig` | Hold, duración del recorte y color del rastro blancuzco de las barras de vida. |
 
 ## Flujo en runtime (Archangel)
@@ -114,8 +114,9 @@ SoftParticleFactory         → billboards suaves (textura radial). Cura y picku
 LockOnTarget                → marca dummy o jefe como objetivo (Aim Height = punto de retícula)
 Health                      → HP; al 0 se destruye dummy y jefe; el cuerpo del jugador se queda
 BossAttack                  → idle = walk Alternate en el sitio (sin root motion ni yaw);
-                            → si el jugador está en rango XZ, Attack Alternate_full, hitboxes de espada,
-                            → cooldown 1 s al terminar el clip; si no hay nadie cerca, se queda en idle
+                            → si el jugador está en rango, elige CloseAttack01/02/03 (evita repetir el último),
+                            → hitboxes de espada con la ventana de ese golpe; cooldown al terminar el clip.
+                            → Recoil de transform al recibir daño. TODOs: docs/todos/boss-locomotion.md y boss-ataques.md.
 ```
 
 ## Scripts principales
@@ -131,7 +132,7 @@ BossAttack                  → idle = walk Alternate en el sitio (sin root moti
 | `MovementConfig` | Player | Velocidad y velocidad de giro (asset en `Data/`). |
 | `AnimationPreviewHotkeys` | Player | Teclas 0-9 para probar clips; vuelve a idle con CrossFade (excepto `archangel_die` / `archangel_hit`). |
 | `PlayerAttack` | Combat | Click → `archangel_attack00` / `archangel_attack01`; combo; hitbox normalizada; `movementUnlockNormalizedTime` suelta movimiento y giro; `CancelAttackForDodge`. |
-| `SwordHitbox` | Combat | Cápsula trigger en la hoja (jugador) o en `Bone_Weapon_L/R` (jefe). Un hit de daño por swing; el jefe solo daña al jugador (token compartido entre las dos espadas). |
+| `SwordHitbox` | Combat | Cápsula trigger en la hoja (jugador) o en `Bone_Weapon_L/R` (jefe). El jefe alinea la cápsula a los vértices skinned de la espada, no al dummy `Mesh_Base`. Un hit de daño por swing; el jefe solo daña al jugador (token compartido entre las dos espadas). |
 | `DamageHitbox` | Combat | Marcador en el collider de daño; el overlay de debug lo pinta en rojo si está activo. |
 | `CombatDebugDrawer` | Combat | Overlay de hitboxes (F3 / Configuración): cuerpo en blanco, daño en rojo. |
 | `CombatConfig` | Combat | Daño y ventana de hitbox (asset en `Data/`). |
@@ -157,8 +158,8 @@ BossAttack                  → idle = walk Alternate en el sitio (sin root moti
 | `GameSettings` | Systems | PlayerPrefs de resolución/fullscreen, overlay de hitboxes, velocidad de debug y overrides de Input System. |
 | `AdditiveSceneLoader` | Systems | En bootstrap: aplica settings, carga PlayerSandbox, Level_Arena y BossSandbox, crea la pausa y el overlay de debug. |
 | `SpawnPoint` | Systems | Empty de mapa (`Player` / `Boss`) para colocar entidades sin editar sus prefabs. |
-| `BossCombatConfig` | Enemies | Daño, rango XZ, cooldown y ventana de hitbox del jefe (asset en `Data/`). |
-| `BossAttack` | Enemies | Idle en el sitio y golpe automático si el Arcángel está cerca; no se desplaza ni gira. |
+| `BossCombatConfig` | Enemies | CloseAttack01/02/03: daño, rango, cooldown y hitbox por golpe (asset en `Data/`). |
+| `BossAttack` | Enemies | Idle en el sitio; elige un CloseAttack en rango si el Arcángel está cerca; no se desplaza ni gira. CloseAttack02 se inclina hacia el forward y vuelve a 0 con fade-out al HitboxEndNormalized. Log en consola al cambiar de clip. |
 
 ## Input (acciones relevantes)
 
@@ -197,7 +198,7 @@ En Play: haz **clic en la ventana Game** para que el teclado y el mouse lleguen 
 | **Combat / Setup Lock-On In Open Scene** | TargetTest, PlayerLockOn, retícula, referencias de cámara. |
 | **Combat / Setup Health And Sword In Open Scene** | Health en TargetTest, CombatConfig, barra de vida UI. |
 | **Boss / Place Immortal Demonic In Sandbox** | Importa el GLB, prefab a 1.6× altura del Arcángel, instancia en BossSandbox (conserva pose si ya hay uno). |
-| **Boss / Rebuild Animator Controller** | Regenera `ImmortalDemonic.controller` (idle walk Alternate en loop + attack Alternate_full one-shot). |
+| **Boss / Rebuild Animator Controller** | Regenera `ImmortalDemonic.controller` (idle walk Alternate + CloseAttack01/02/03 one-shot a 0.8×). |
 | **Boss / Wire Animator And Combat** | Controller, `BossCombatConfig`, Health, cápsula, LockOnTarget y BossAttack en prefab y escena **sin mover** la instancia. |
 | **Scenes / Open Collaborative Workspace** | Abre las cuatro escenas (aditivo). |
 | **Scenes / Open Player Workspace** | PlayerSandbox + mapa + luz (sin jefes). |

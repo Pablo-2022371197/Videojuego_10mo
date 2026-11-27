@@ -271,16 +271,22 @@ public sealed class SwordHitbox : MonoBehaviour
         if (bones.Length == 0)
             Debug.LogWarning("SwordHitbox: no se encontraron huesos Bone_Weapon_L/R en " + root.name);
 
+        var skinnedMesh = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
         var results = new SwordHitbox[bones.Length];
         for (var i = 0; i < bones.Length; i++)
-            results[i] = EnsureOnBone(bones[i], ownerRoot, damage, playerOnly: true);
+            results[i] = EnsureOnBone(bones[i], ownerRoot, damage, playerOnly: true, skinnedMesh);
         return results;
     }
 
     /// <summary>
-    /// Capsule trigger hija del hueso, alineada hacia el hijo de la hoja si existe.
+    /// Capsule trigger hija del hueso, alineada a la hoja skinned (no al dummy Mesh_Base).
     /// </summary>
-    public static SwordHitbox EnsureOnBone(Transform bone, Transform ownerRoot, int damage, bool playerOnly)
+    public static SwordHitbox EnsureOnBone(
+        Transform bone,
+        Transform ownerRoot,
+        int damage,
+        bool playerOnly,
+        SkinnedMeshRenderer skinnedMesh = null)
     {
         if (bone == null)
             return null;
@@ -289,12 +295,13 @@ public sealed class SwordHitbox : MonoBehaviour
         if (existing != null)
         {
             existing.Configure(ownerRoot, damage, playerOnly);
+            FitWeaponCapsule(existing.transform, bone, skinnedMesh);
             return existing;
         }
 
         var hitboxGo = new GameObject("SwordHitbox");
         hitboxGo.transform.SetParent(bone, false);
-        FitCapsuleAlongBone(hitboxGo.transform, bone);
+        FitWeaponCapsule(hitboxGo.transform, bone, skinnedMesh);
         EnsureHitboxRigidbody(hitboxGo);
         var hitbox = hitboxGo.AddComponent<SwordHitbox>();
         hitbox.Configure(ownerRoot, damage, playerOnly);
@@ -319,39 +326,180 @@ public sealed class SwordHitbox : MonoBehaviour
     }
 
     /// <summary>
-    /// Capsule local del hueso al hijo (malla de arma) o a lo largo de +Y.
+    /// Ajusta la cápsula a los vértices de la hoja; si no hay malla, usa el eje del hueso.
+    /// </summary>
+    static void FitWeaponCapsule(Transform hitboxTransform, Transform bone, SkinnedMeshRenderer skinnedMesh)
+    {
+        if (TryFitCapsuleToSkinnedBone(hitboxTransform, bone, skinnedMesh))
+            return;
+
+        FitCapsuleAlongBone(hitboxTransform, bone);
+    }
+
+    /// <summary>
+    /// Encaja la cápsula en los vértices con peso alto en este hueso (espacio bind).
+    /// </summary>
+    static bool TryFitCapsuleToSkinnedBone(Transform hitboxTransform, Transform bone, SkinnedMeshRenderer skinnedMesh)
+    {
+        if (skinnedMesh == null || bone == null)
+            return false;
+
+        var mesh = skinnedMesh.sharedMesh;
+        if (mesh == null || !mesh.isReadable)
+            return false;
+
+        var bones = skinnedMesh.bones;
+        var boneIndex = -1;
+        for (var i = 0; i < bones.Length; i++)
+        {
+            if (bones[i] != bone)
+                continue;
+            boneIndex = i;
+            break;
+        }
+
+        if (boneIndex < 0)
+            return false;
+
+        var weights = mesh.boneWeights;
+        var vertices = mesh.vertices;
+        var bindPose = mesh.bindposes[boneIndex];
+        var points = new List<Vector3>(256);
+        for (var i = 0; i < weights.Length; i++)
+        {
+            if (WeightForBone(weights[i], boneIndex) < 0.5f)
+                continue;
+            points.Add(bindPose.MultiplyPoint3x4(vertices[i]));
+        }
+
+        if (points.Count < 8)
+            return false;
+
+        var centroid = Vector3.zero;
+        for (var i = 0; i < points.Count; i++)
+            centroid += points[i];
+        centroid /= points.Count;
+
+        var farthest = points[0];
+        var farthestSq = 0f;
+        for (var i = 0; i < points.Count; i++)
+        {
+            var sq = (points[i] - centroid).sqrMagnitude;
+            if (sq <= farthestSq)
+                continue;
+            farthestSq = sq;
+            farthest = points[i];
+        }
+
+        var axis = farthest - centroid;
+        if (axis.sqrMagnitude < 0.0001f)
+            return false;
+        axis.Normalize();
+
+        var minAlong = float.MaxValue;
+        var maxAlong = float.MinValue;
+        var maxRadius = 0f;
+        for (var i = 0; i < points.Count; i++)
+        {
+            var rel = points[i] - centroid;
+            var along = Vector3.Dot(rel, axis);
+            if (along < minAlong)
+                minAlong = along;
+            if (along > maxAlong)
+                maxAlong = along;
+
+            var radial = (rel - axis * along).magnitude;
+            if (radial > maxRadius)
+                maxRadius = radial;
+        }
+
+        var length = maxAlong - minAlong;
+        if (length < 0.05f)
+            return false;
+
+        hitboxTransform.localPosition = Vector3.zero;
+        hitboxTransform.localScale = Vector3.one;
+        hitboxTransform.localRotation = Quaternion.FromToRotation(Vector3.up, axis);
+
+        var inv = Quaternion.Inverse(hitboxTransform.localRotation);
+        var endA = inv * (centroid + axis * minAlong);
+        var endB = inv * (centroid + axis * maxAlong);
+        ApplyCapsule(hitboxTransform, (endA + endB) * 0.5f, Vector3.up, length,
+            Mathf.Max(0.05f, Mathf.Min(maxRadius * 0.4f, length * 0.12f)));
+        return true;
+    }
+
+    /// <summary>
+    /// Capsule a lo largo del eje local +Z del hueso (hoja), no del dummy Mesh_Base.
     /// </summary>
     static void FitCapsuleAlongBone(Transform hitboxTransform, Transform bone)
     {
-        Vector3 tipLocal;
-        if (bone.childCount > 0)
-            tipLocal = hitboxTransform.InverseTransformPoint(bone.GetChild(0).position);
-        else
-            tipLocal = Vector3.up * 1.6f;
+        hitboxTransform.localPosition = Vector3.zero;
+        hitboxTransform.localRotation = Quaternion.identity;
+        hitboxTransform.localScale = Vector3.one;
+
+        var tipLocal = Vector3.forward * 4.9f;
+        for (var i = 0; i < bone.childCount; i++)
+        {
+            var child = bone.GetChild(i);
+            if (child.name == "SwordHitbox" || child.name.Contains("Mesh_Base"))
+                continue;
+
+            var local = hitboxTransform.InverseTransformPoint(child.position);
+            if (local.sqrMagnitude > 0.0025f)
+            {
+                tipLocal = local;
+                break;
+            }
+        }
 
         var length = tipLocal.magnitude;
         if (length < 0.05f)
         {
-            tipLocal = Vector3.up * 1.6f;
-            length = 1.6f;
+            tipLocal = Vector3.forward * 4.9f;
+            length = 4.9f;
         }
 
-        var dir = tipLocal / length;
-        var capsule = hitboxTransform.gameObject.AddComponent<CapsuleCollider>();
-        capsule.isTrigger = true;
-        capsule.radius = Mathf.Max(0.03f, length * 0.12f);
-        capsule.height = Mathf.Max(capsule.radius * 2f, length);
-        capsule.center = dir * (length * 0.5f);
+        ApplyCapsule(hitboxTransform, tipLocal * 0.5f, tipLocal / length, length,
+            Mathf.Max(0.05f, length * 0.08f));
+    }
 
-        var absX = Mathf.Abs(dir.x);
-        var absY = Mathf.Abs(dir.y);
-        var absZ = Mathf.Abs(dir.z);
+    /// <summary>
+    /// Configura o crea el CapsuleCollider alineado al eje local más cercano a <paramref name="direction"/>.
+    /// </summary>
+    static void ApplyCapsule(Transform hitboxTransform, Vector3 center, Vector3 direction, float length, float radius)
+    {
+        var capsule = hitboxTransform.GetComponent<CapsuleCollider>();
+        if (capsule == null)
+            capsule = hitboxTransform.gameObject.AddComponent<CapsuleCollider>();
+
+        capsule.isTrigger = true;
+        capsule.radius = radius;
+        capsule.height = Mathf.Max(radius * 2f, length);
+        capsule.center = center;
+
+        var absX = Mathf.Abs(direction.x);
+        var absY = Mathf.Abs(direction.y);
+        var absZ = Mathf.Abs(direction.z);
         if (absY >= absX && absY >= absZ)
             capsule.direction = 1;
         else if (absX >= absZ)
             capsule.direction = 0;
         else
             capsule.direction = 2;
+    }
+
+    static float WeightForBone(BoneWeight weight, int boneIndex)
+    {
+        if (weight.boneIndex0 == boneIndex)
+            return weight.weight0;
+        if (weight.boneIndex1 == boneIndex)
+            return weight.weight1;
+        if (weight.boneIndex2 == boneIndex)
+            return weight.weight2;
+        if (weight.boneIndex3 == boneIndex)
+            return weight.weight3;
+        return 0f;
     }
 
     static void EnsureHitboxRigidbody(GameObject hitboxGo)

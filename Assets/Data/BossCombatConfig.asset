@@ -12,8 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21f1e6de2d55b9843ae12c081ccf2ee4, type: 3}
   m_Name: BossCombatConfig
   m_EditorClassIdentifier: Assembly-CSharp::BossCombatConfig
-  <Damage>k__BackingField: 32
-  <AttackRange>k__BackingField: 4
-  <CooldownSeconds>k__BackingField: 1
-  <HitboxStartNormalized>k__BackingField: 0.25
-  <HitboxEndNormalized>k__BackingField: 0.65
+  closeAttack01:
+    damage: 28
+    attackRange: 3
+    cooldownSeconds: 1
+    hitboxStartNormalized: 0.35
+    hitboxEndNormalized: 0.6
+  closeAttack02:
+    damage: 28
+    attackRange: 4
+    cooldownSeconds: 1
+    hitboxStartNormalized: 0.45
+    hitboxEndNormalized: 0.65
+  closeAttack03:
+    damage: 42
+    attackRange: 3
+    cooldownSeconds: 1.5
+    hitboxStartNormalized: 0.62
+    hitboxEndNormalized: 0.68

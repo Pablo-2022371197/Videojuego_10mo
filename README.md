@@ -67,5 +67,7 @@ Flujo Git: `git pull` → abrir Unity → trabajar → guardar **tu** escena →
 | [docs/guia-colaboracion.md](docs/guia-colaboracion.md) | Ownership, reglas, Git, problemas frecuentes |
 | [Assets/Scripts/README.md](Assets/Scripts/README.md) | Scripts, input, combate, menús `Tools/` |
 | [unity-6-3-buenas-practicas.md](unity-6-3-buenas-practicas.md) | Estilo y rendimiento en Unity 6.3 |
+| [docs/todos/boss-locomotion.md](docs/todos/boss-locomotion.md) | TODO: idle / retroceso / walk hacia el jugador |
+| [docs/todos/boss-ataques.md](docs/todos/boss-ataques.md) | TODO: FarAttack01 (arco 35°) y slam de CloseAttack03 |
 
 Build Settings (orden): `SampleScene` → `PlayerSandbox` → `Level_Arena` → `BossSandbox`.
