@@ -18,6 +18,12 @@ public sealed class BossMotor : MonoBehaviour
     const float CrossFadeDuration = 0.15f;
     const float WalkForwardLeanDegrees = 20f;
     const float DetectDistance = 20f;
+
+    /// <summary>
+    /// El tutorial lo pone en true para que el jefe no arranque la persecución
+    /// mientras el jugador todavía está aprendiendo a moverse y a golpear.
+    /// </summary>
+    public static bool TutorialHoldsChase { get; set; }
     const float GroundProbeUp = 8f;
     const float GroundProbeDown = 24f;
 
@@ -129,9 +135,14 @@ public sealed class BossMotor : MonoBehaviour
 
     /// <summary>
     /// Teleporta la raíz (cápsula + lock) en un arco de ataque.
+    /// El slam baja varios metros en un frame. Con detección continua, ese tramo
+    /// se barre contra el mesh del volcán y congela el juego al caer.
     /// </summary>
     public void SetRootPosition(Vector3 worldPosition)
     {
+        if (_body != null && _body.collisionDetectionMode != CollisionDetectionMode.Discrete)
+            _body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+
         transform.position = worldPosition;
         if (_body != null)
             _body.position = worldPosition;
@@ -234,7 +245,7 @@ public sealed class BossMotor : MonoBehaviour
     /// </summary>
     void TryArmChaseByProximity()
     {
-        if (!_armByProximity || _chaseArmed || _player == null)
+        if (TutorialHoldsChase || !_armByProximity || _chaseArmed || _player == null)
             return;
 
         var playerHealth = _player.GetComponent<Health>();
@@ -433,6 +444,6 @@ public sealed class BossMotor : MonoBehaviour
         _body.useGravity = false;
         _body.interpolation = RigidbodyInterpolation.Interpolate;
         _body.constraints = RigidbodyConstraints.FreezeRotation;
-        _body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        _body.collisionDetectionMode = CollisionDetectionMode.Discrete;
     }
 }

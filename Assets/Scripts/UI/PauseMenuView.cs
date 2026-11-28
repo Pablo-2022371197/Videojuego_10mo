@@ -20,10 +20,12 @@ public sealed class PauseMenuView : MonoBehaviour
     const string DodgeActionName = "Dodge";
     const string HealActionName = "Heal";
 
-    static readonly Color PanelColor = new Color(0.07f, 0.08f, 0.1f, 0.96f);
-    static readonly Color ButtonColor = new Color(0.16f, 0.18f, 0.22f, 1f);
-    static readonly Color ButtonHover = new Color(0.24f, 0.28f, 0.34f, 1f);
-    static readonly Color Accent = new Color(0.18f, 0.91f, 0.765f, 1f);
+    static readonly Color PanelColor = new Color(0.05f, 0.012f, 0.014f, 0.96f);
+    static readonly Color ButtonColor = new Color(0.14f, 0.045f, 0.04f, 1f);
+    static readonly Color ButtonHover = new Color(0.32f, 0.1f, 0.07f, 1f);
+    static readonly Color Accent = new Color(0.96f, 0.82f, 0.45f, 1f);
+    static readonly Color TitleGold = new Color(0.96f, 0.82f, 0.45f, 1f);
+    static readonly Color Ink = new Color(0.9f, 0.82f, 0.68f, 1f);
 
     /// <summary>Instancia del canvas de pausa.</summary>
     public static PauseMenuView Instance { get; private set; }
@@ -220,7 +222,7 @@ public sealed class PauseMenuView : MonoBehaviour
     /// </summary>
     void Build()
     {
-        var dimmer = CreateImage(transform, "Dimmer", new Color(0f, 0f, 0f, 0.62f));
+        var dimmer = CreateImage(transform, "Dimmer", new Color(0.02f, 0f, 0f, 0.78f));
         StretchFull(dimmer.rectTransform);
 
         _rootPanel = CreatePanel(transform, "RootPanel", new Vector2(420f, 360f));
@@ -1091,7 +1093,15 @@ public sealed class PauseMenuView : MonoBehaviour
     {
         var label = CreateLabel(parent, text, size, FontStyle.Bold);
         label.alignment = TextAnchor.MiddleCenter;
+        label.color = TitleGold;
         label.GetComponent<LayoutElement>().preferredHeight = size + 16f;
+
+        var rule = CreateImage(parent, text + "Rule", TitleGold);
+        rule.raycastTarget = false;
+        var ruleLayout = rule.gameObject.AddComponent<LayoutElement>();
+        ruleLayout.preferredHeight = 3f;
+        ruleLayout.preferredWidth = 180f;
+        ruleLayout.flexibleWidth = 0f;
         return label;
     }
 
@@ -1117,6 +1127,7 @@ public sealed class PauseMenuView : MonoBehaviour
         var label = CreateLabel(go.transform, text, 18, FontStyle.Bold);
         StretchFull(label.rectTransform);
         label.alignment = TextAnchor.MiddleCenter;
+        label.color = Ink;
         label.raycastTarget = false;
         return button;
     }
@@ -1236,7 +1247,7 @@ public sealed class PauseMenuView : MonoBehaviour
         uiText.font = ResolveUiFont();
         uiText.fontSize = size;
         uiText.fontStyle = style;
-        uiText.color = Color.white;
+        uiText.color = Ink;
         uiText.text = text;
         uiText.alignment = TextAnchor.MiddleLeft;
         uiText.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -1298,6 +1309,10 @@ public sealed class PauseMenuView : MonoBehaviour
     /// </summary>
     static Font ResolveUiFont()
     {
+        var cinzel = Resources.Load<Font>("UI/Cinzel");
+        if (cinzel != null)
+            return cinzel;
+
         var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (font != null)
             return font;

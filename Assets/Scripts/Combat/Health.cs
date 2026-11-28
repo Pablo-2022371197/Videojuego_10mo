@@ -43,6 +43,29 @@ public sealed class Health : MonoBehaviour
     }
 
     /// <summary>
+    /// Deja la vida en un valor concreto, sin animación de golpe. La usa el tutorial.
+    /// </summary>
+    public void SetCurrent(int value)
+    {
+        if (maxHealth <= 0)
+            return;
+
+        _current = Mathf.Clamp(value, 1, maxHealth);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Fija la vida máxima y la actual. El duende del tutorial queda en 1 y se destruye al morir.
+    /// </summary>
+    public void ResetTo(int amount, bool destroyWhenDead)
+    {
+        maxHealth = Mathf.Max(1, amount);
+        _current = maxHealth;
+        destroyOnDeath = destroyWhenDead;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
     /// Resta vida. A 0 suelta lock-on si este objeto es objetivo, dispara <see cref="Died"/>
     /// y destruye el GameObject solo si <see cref="destroyOnDeath"/>.
     /// </summary>
@@ -87,7 +110,7 @@ public sealed class Health : MonoBehaviour
     /// </summary>
     void ReleaseLockOnIfTarget()
     {
-        var lockTarget = GetComponent<LockOnTarget>();
+        var lockTarget = GetComponentInChildren<LockOnTarget>();
         if (lockTarget == null)
             return;
 

@@ -128,7 +128,7 @@ public sealed class GamePause : MonoBehaviour
     /// </summary>
     void Update()
     {
-        if (InMainMenu())
+        if (InMainMenu() || GameOverView.IsOpen)
             return;
 
         if (_pauseAction != null && _pauseAction.WasPressedThisFrame())
@@ -164,6 +164,24 @@ public sealed class GamePause : MonoBehaviour
         DisableGameplayMaps();
         ApplyCursor(false);
         PauseMenuView.EnsureInScene().ShowRoot();
+    }
+
+    /// <summary>
+    /// Cursor libre y mapa de interfaz, sin abrir la pausa.
+    /// El game over lo usa para que sus botones reciban el clic.
+    /// </summary>
+    public void UseMenuInput()
+    {
+        DisableGameplayMaps();
+        ApplyCursor(false);
+    }
+
+    /// <summary>
+    /// Devuelve el mapa de juego. La revancha lo usa antes de cargar el volcán.
+    /// </summary>
+    public void RestoreGameplayInput()
+    {
+        EnableGameplayMaps();
     }
 
     /// <summary>

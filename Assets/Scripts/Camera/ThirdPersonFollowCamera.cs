@@ -62,7 +62,7 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     /// </summary>
     void Update()
     {
-        if (GamePause.IsPaused)
+        if (GamePause.IsPaused || GameOverView.IsOpen)
             return;
 
         ApplyCursorLock(true);

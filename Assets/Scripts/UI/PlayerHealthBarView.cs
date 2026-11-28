@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Barra de vida del jugador, esquina inferior izquierda, con rastro blancuzco de daño/cura y contador de cargas.
+/// Barras del jugador, esquina inferior izquierda: vida arriba y curas debajo, sin número.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class PlayerHealthBarView : MonoBehaviour
@@ -11,7 +11,10 @@ public sealed class PlayerHealthBarView : MonoBehaviour
     [SerializeField] PlayerHealUse healUse;
     [SerializeField] RectTransform fillRect;
     [SerializeField] RectTransform trailRect;
-    [SerializeField] Text chargesText;
+    [SerializeField] RectTransform lifeDrain;
+    [SerializeField] RectTransform healDrain;
+
+    const int HealBarFullCharges = 5;
 
     HealthBarTrail trail = new HealthBarTrail();
 
@@ -43,66 +46,60 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         rootRect.anchorMin = Vector2.zero;
         rootRect.anchorMax = Vector2.zero;
         rootRect.pivot = Vector2.zero;
-        rootRect.anchoredPosition = new Vector2(24f, 24f);
-        rootRect.sizeDelta = new Vector2(280f, 18f);
+        rootRect.anchoredPosition = new Vector2(24f, 20f);
+        rootRect.sizeDelta = new Vector2(360f, 176f);
 
         var group = barRoot.AddComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;
 
-        var bgGo = new GameObject("Background", typeof(RectTransform));
-        bgGo.transform.SetParent(barRoot.transform, false);
-        var bgRect = bgGo.GetComponent<RectTransform>();
-        StretchFull(bgRect);
-        var bgImage = bgGo.AddComponent<Image>();
-        bgImage.sprite = EnemyHealthBarView.GetOrCreateBarSprite();
-        bgImage.type = Image.Type.Simple;
-        bgImage.color = new Color(0.1f, 0.1f, 0.1f, 0.85f);
-        bgImage.raycastTarget = false;
+        var lifeGo = new GameObject("Life", typeof(RectTransform));
+        lifeGo.transform.SetParent(barRoot.transform, false);
+        var lifeRect = lifeGo.GetComponent<RectTransform>();
+        lifeRect.anchorMin = new Vector2(0f, 1f);
+        lifeRect.anchorMax = new Vector2(1f, 1f);
+        lifeRect.pivot = new Vector2(0.5f, 1f);
+        lifeRect.anchoredPosition = Vector2.zero;
+        lifeRect.sizeDelta = new Vector2(0f, 84f);
+        FantasyHudBars.CreateArt(lifeGo.transform, FantasyHudBars.HealthPath);
+        var lifeDrain = FantasyHudBars.CreateDrain(lifeGo.transform);
 
         var fillGo = new GameObject("Fill", typeof(RectTransform));
-        fillGo.transform.SetParent(barRoot.transform, false);
+        fillGo.transform.SetParent(lifeGo.transform, false);
         var fill = fillGo.GetComponent<RectTransform>();
-        fill.anchorMin = Vector2.zero;
-        fill.anchorMax = Vector2.one;
-        fill.pivot = new Vector2(0f, 0.5f);
-        fill.offsetMin = Vector2.zero;
-        fill.offsetMax = Vector2.zero;
-
         var fillImage = fillGo.AddComponent<Image>();
         fillImage.sprite = EnemyHealthBarView.GetOrCreateBarSprite();
-        fillImage.type = Image.Type.Simple;
-        fillImage.color = new Color(0.85f, 0.1f, 0.1f, 1f);
+        fillImage.color = Color.clear;
         fillImage.raycastTarget = false;
 
         var trailLogic = HealthBarTrail.CreateBound();
         var trail = HealthBarTrail.EnsureChild(
-            barRoot.transform,
+            lifeGo.transform,
             EnemyHealthBarView.GetOrCreateBarSprite(),
             trailLogic.TrailColor);
+        var trailImage = trail.GetComponent<Image>();
+        if (trailImage != null)
+            trailImage.color = Color.clear;
+        FantasyHudBars.CreateFrame(lifeGo.transform);
 
-        var countGo = new GameObject("Charges", typeof(RectTransform));
-        countGo.transform.SetParent(barRoot.transform, false);
-        var countRect = countGo.GetComponent<RectTransform>();
-        countRect.anchorMin = new Vector2(0f, 1f);
-        countRect.anchorMax = new Vector2(1f, 1f);
-        countRect.pivot = new Vector2(0f, 0f);
-        countRect.anchoredPosition = new Vector2(0f, 4f);
-        countRect.sizeDelta = new Vector2(0f, 22f);
-
-        var countText = countGo.AddComponent<Text>();
-        countText.font = ResolveUiFont();
-        countText.fontSize = 18;
-        countText.alignment = TextAnchor.LowerLeft;
-        countText.color = Color.white;
-        countText.raycastTarget = false;
-        countText.text = "0";
+        var healGo = new GameObject("Heals", typeof(RectTransform));
+        healGo.transform.SetParent(barRoot.transform, false);
+        var healRect = healGo.GetComponent<RectTransform>();
+        healRect.anchorMin = new Vector2(0f, 0f);
+        healRect.anchorMax = new Vector2(1f, 0f);
+        healRect.pivot = new Vector2(0.5f, 0f);
+        healRect.anchoredPosition = Vector2.zero;
+        healRect.sizeDelta = new Vector2(0f, 84f);
+        FantasyHudBars.CreateArt(healGo.transform, FantasyHudBars.ManaPath);
+        var healDrain = FantasyHudBars.CreateDrain(healGo.transform);
 
         var view = barRoot.AddComponent<PlayerHealthBarView>();
         view.fillRect = fill;
         view.trailRect = trail;
         view.trail = trailLogic;
-        view.chargesText = countText;
+        view.lifeDrain = lifeDrain;
+        view.healDrain = healDrain;
+        FantasyHudBars.CreateFrame(healGo.transform);
         view.Configure(health);
         return view;
     }
@@ -137,17 +134,16 @@ public sealed class PlayerHealthBarView : MonoBehaviour
     {
         if (fillRect == null)
         {
-            var fill = transform.Find("Fill") as RectTransform;
+            var fill = transform.Find("Life/Fill") as RectTransform;
+            if (fill == null)
+                fill = transform.Find("Fill") as RectTransform;
             if (fill != null)
                 fillRect = fill;
         }
 
-        if (chargesText == null)
-        {
-            var charges = transform.Find("Charges");
-            if (charges != null)
-                chargesText = charges.GetComponent<Text>();
-        }
+        var oldCount = transform.Find("Charges");
+        if (oldCount != null)
+            oldCount.gameObject.SetActive(false);
 
         EnsureTrailLayer();
         ResolveHealth();
@@ -182,11 +178,8 @@ public sealed class PlayerHealthBarView : MonoBehaviour
 
     void RefreshCharges()
     {
-        if (chargesText == null)
-            return;
-
         var count = healUse != null ? healUse.Charges : 0;
-        chargesText.text = count.ToString();
+        FantasyHudBars.SetDrain(healDrain, Mathf.Clamp01(count / (float)HealBarFullCharges));
     }
 
     /// <summary>
@@ -201,10 +194,15 @@ public sealed class PlayerHealthBarView : MonoBehaviour
 
         if (trailRect == null)
         {
-            trailRect = HealthBarTrail.EnsureChild(
-                transform,
-                EnemyHealthBarView.GetOrCreateBarSprite(),
-                trail.TrailColor);
+            var life = transform.Find("Life");
+            var parent = life != null ? life : transform;
+            var existing = parent.Find("Trail") as RectTransform;
+            trailRect = existing != null
+                ? existing
+                : HealthBarTrail.EnsureChild(
+                    parent,
+                    EnemyHealthBarView.GetOrCreateBarSprite(),
+                    trail.TrailColor);
         }
 
         if (trailRect != null && _trailGraphic == null)
@@ -225,6 +223,10 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         trail.Notify(normalized);
         trail.Tick(Time.deltaTime);
         trail.Apply(fillRect, trailRect, _trailGraphic);
+        if (_trailGraphic != null)
+            _trailGraphic.color = Color.clear;
+        FantasyHudBars.SetDrain(lifeDrain, fillRect.anchorMax.x);
+        RefreshCharges();
     }
 
     static void StretchFull(RectTransform rect)
@@ -235,12 +237,4 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
-    static Font ResolveUiFont()
-    {
-        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font != null)
-            return font;
-
-        return Resources.GetBuiltinResource<Font>("Arial.ttf");
-    }
 }

@@ -79,5 +79,7 @@ public sealed class PlayerDeath : MonoBehaviour
 
         if (animator != null)
             animator.CrossFadeInFixedTime(DieStateName, CrossFadeDuration, 0, 0f);
+
+        GameOverView.Present();
     }
 }
