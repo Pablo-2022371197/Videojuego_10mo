@@ -13,21 +13,21 @@ MonoBehaviour:
   m_Name: BossCombatConfig
   m_EditorClassIdentifier: Assembly-CSharp::BossCombatConfig
   closeAttack01:
-    damage: 26
+    damage: 32
     attackRange: 3
-    cooldownSeconds: 0.8
+    cooldownSeconds: 0.4
     hitboxStartNormalized: 0.35
     hitboxEndNormalized: 0.6
   closeAttack02:
-    damage: 26
+    damage: 32
     attackRange: 4
-    cooldownSeconds: 0.8
+    cooldownSeconds: 0.4
     hitboxStartNormalized: 0.45
     hitboxEndNormalized: 0.65
   closeAttack03:
-    damage: 42
+    damage: 60
     attackRange: 2.5
-    cooldownSeconds: 1.5
+    cooldownSeconds: 1
     hitboxStartNormalized: 0.62
     hitboxEndNormalized: 0.68
   closeAttack03AirRiseStartNormalized: 0.2
@@ -36,9 +36,9 @@ MonoBehaviour:
   closeAttack03ShakeDuration: 0.4
   closeAttack03ShakeFrequency: 14
   farAttack01:
-    damage: 32
+    damage: 40
     attackRange: 10
-    cooldownSeconds: 1
+    cooldownSeconds: 0.4
     hitboxStartNormalized: 0.45
     hitboxEndNormalized: 0.65
   farAttack01AirRiseStartNormalized: 0

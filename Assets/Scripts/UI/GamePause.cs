@@ -207,17 +207,26 @@ public sealed class GamePause : MonoBehaviour
     }
 
     /// <summary>
-    /// Cierra el build. En el editor sale de Play.
+    /// Cierra la partida y carga la pantalla de inicio. Restaura input y timeScale
+    /// porque el asset de acciones sobrevive al cambio de escena.
     /// </summary>
-    public void Quit()
+    public void ReturnToMainMenu()
     {
-        Time.timeScale = 1f;
+        if (InMainMenu())
+            return;
+
         IsPaused = false;
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+        Time.timeScale = 1f;
+        EnableGameplayMaps();
+        _uiMap?.Enable();
+        if (PauseMenuView.Instance != null)
+            PauseMenuView.Instance.Hide();
+
+        var overlay = FindFirstObjectByType<SsaoWarmupOverlay>();
+        if (overlay != null)
+            Destroy(overlay.gameObject);
+
+        SceneManager.LoadScene(MainMenuSceneName, LoadSceneMode.Single);
     }
 
     /// <summary>

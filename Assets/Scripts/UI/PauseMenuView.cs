@@ -231,7 +231,7 @@ public sealed class PauseMenuView : MonoBehaviour
         CreateTitle(_rootPanel.transform, "Pausa", 32);
         CreateButton(_rootPanel.transform, "Continuar", () => GamePause.Instance?.Resume());
         CreateButton(_rootPanel.transform, "Configuración", ShowSettings);
-        CreateButton(_rootPanel.transform, "Salir", () => GamePause.Instance?.Quit());
+        CreateButton(_rootPanel.transform, "Salir", () => GamePause.Instance?.ReturnToMainMenu());
 
         _settingsPanel = CreatePanel(transform, "SettingsPanel", new Vector2(560f, 860f));
         var settingsLayout = _settingsPanel.AddComponent<VerticalLayoutGroup>();
