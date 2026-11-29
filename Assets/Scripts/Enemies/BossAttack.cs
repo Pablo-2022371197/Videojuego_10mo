@@ -71,6 +71,7 @@ public sealed class BossAttack : MonoBehaviour
     Vector3 _arcLand;
     float _arcRestY;
     bool _slamShakePlayed;
+    ThirdPersonFollowCamera _shakeCamera;
 
     /// <summary>
     /// Cachea Animator/Health/Motor, crea hitboxes en los huesos de arma y deja idle.
@@ -595,7 +596,9 @@ public sealed class BossAttack : MonoBehaviour
             return;
 
         _slamShakePlayed = true;
-        var cam = FindFirstObjectByType<ThirdPersonFollowCamera>();
+        if (_shakeCamera == null)
+            _shakeCamera = FindFirstObjectByType<ThirdPersonFollowCamera>();
+        var cam = _shakeCamera;
         if (cam == null)
             return;
 

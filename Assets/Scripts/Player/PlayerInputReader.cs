@@ -65,6 +65,17 @@ public sealed class PlayerInputReader : MonoBehaviour
     }
 
     /// <summary>
+    /// En el volcán abre el tutorial. En el menú no, porque ahí el ángel es solo el retrato.
+    /// </summary>
+    void Start()
+    {
+        if (gameObject.scene.name == "MainMenu")
+            return;
+
+        CombatTutorial.Ensure(this);
+    }
+
+    /// <summary>
     /// Activa el mapa Player. No se desactiva en OnDisable porque es el asset
     /// project-wide: Disable() apagaría Move/Attack para todo el juego.
     /// </summary>
