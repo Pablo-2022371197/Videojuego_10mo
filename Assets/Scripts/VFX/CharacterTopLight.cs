@@ -1,14 +1,14 @@
 using UnityEngine;
 
 /// <summary>
-/// Directional naranja desde arriba. Intensidad 0.4, independiente de la luz de environment.
+/// Directional naranja desde arriba. Intensidad 0.5, independiente de la luz de environment.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Light))]
 public sealed class CharacterTopLight : MonoBehaviour
 {
     const string ChildName = "TopLight";
-    const float Intensity = 0.4f;
+    const float Intensity = 0.5f;
     static readonly Color Orange = new Color(1f, 0.54f, 0.3f);
 
     Light _light;

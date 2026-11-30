@@ -11,7 +11,7 @@ using UnityEngine.Rendering.Universal;
 /// </summary>
 public static class GraphicsQualityApplier
 {
-    const float DefaultSsaoIntensity = 0.4f;
+    const float DefaultSsaoIntensity = 0.55f;
     const float SsaoOffEpsilon = 0.001f;
 
     static readonly BindingFlags SettingsFlags =

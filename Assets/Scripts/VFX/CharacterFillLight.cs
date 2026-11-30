@@ -10,7 +10,7 @@ public sealed class CharacterFillLight : MonoBehaviour
 {
     const float HeightMeters = 2.55f;
     const float ForwardMeters = 0.35f;
-    const float IntensityCandela = 6f;
+    const float IntensityCandela = 4f;
     const float RangeMeters = 4f;
 
     static readonly Color Ivory = new Color(1f, 0.92f, 0.78f);

@@ -20,7 +20,8 @@ public sealed class CombatSfx : MonoBehaviour
     const float ThunderFarPitch = 0.86f;
     const float ThunderMaxPan = 0.85f;
     const int ThunderPriority = 32;
-    const float BossWhooshSemitones = -2f;
+    const float PlayerWhooshSemitones = -1f;
+    const float BossWhooshSemitones = -3f;
     const float BossWhooshBass = 0.82f;
     const float CombatReverbFloor = 0.12f;
     const float ThunderFarReverbStart = 0.45f;
@@ -121,7 +122,8 @@ public sealed class CombatSfx : MonoBehaviour
     public static void PlaySwordWhoosh(Vector3 position)
     {
         var sfx = Ensure();
-        sfx.Play(sfx._library != null ? sfx._library.SwordWhoosh : null, sfx.SfxGroup, position, 0.65f, CombatPitchJitter, 0.9f);
+        var pitch = Mathf.Pow(2f, PlayerWhooshSemitones / 12f);
+        sfx.Play(sfx._library != null ? sfx._library.SwordWhoosh : null, sfx.SfxGroup, position, 0.65f, CombatPitchJitter, 0.9f, pitch);
     }
 
     public static void PlaySwordWall(Vector3 position)
@@ -222,8 +224,9 @@ public sealed class CombatSfx : MonoBehaviour
         var volume = Mathf.Lerp(1f, ThunderFarVolume, t);
         var pitch = Mathf.Lerp(1f, ThunderFarPitch, t) + Random.Range(-CombatPitchJitter, CombatPitchJitter);
         var far = Mathf.InverseLerp(ThunderFarReverbStart, 1f, t);
+        var reverb = Mathf.Max(far, HurtMusic.LiveHurtIntensity);
         var emitter = _pool.Get();
-        emitter.PlayThunder(clip, SfxGroup, listenerPos, pan, pitch, volume, far, ThunderPriority);
+        emitter.PlayThunder(clip, SfxGroup, listenerPos, pan, pitch, volume, reverb, ThunderPriority);
     }
 
     static Transform ResolveListener()
@@ -250,7 +253,7 @@ public sealed class CombatSfx : MonoBehaviour
         if (clip == null)
             return;
 
-        var reverb = group == UiGroup ? 0f : CombatReverbFloor;
+        var reverb = group == UiGroup ? 0f : Mathf.Max(CombatReverbFloor, HurtMusic.LiveHurtIntensity);
         var emitter = _pool.Get();
         emitter.Play(clip, group, position, spatialBlend, pitchJitter, volume, basePitch, bass, reverb);
     }

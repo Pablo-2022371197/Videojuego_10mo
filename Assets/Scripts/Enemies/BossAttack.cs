@@ -71,6 +71,7 @@ public sealed class BossAttack : MonoBehaviour
     Vector3 _arcLand;
     float _arcRestY;
     bool _slamShakePlayed;
+    bool _hitboxWasActive;
     ThirdPersonFollowCamera _shakeCamera;
 
     /// <summary>
@@ -371,6 +372,7 @@ public sealed class BossAttack : MonoBehaviour
         _slamShakePlayed = false;
         _swingId++;
         _swingToken.HasHit = false;
+        _hitboxWasActive = false;
 
         if (motor != null)
             motor.BeginAttackHold();
@@ -389,7 +391,6 @@ public sealed class BossAttack : MonoBehaviour
 
         var clipStart = stateName == CloseAttack03StateName ? CloseAttack03AnimLeadNormalized : 0f;
         animator.CrossFadeInFixedTime(_currentStateName, CrossFadeDuration, 0, clipStart);
-        CombatSfx.PlayBossWhoosh(transform.position);
     }
 
     /// <summary>
@@ -860,6 +861,10 @@ public sealed class BossAttack : MonoBehaviour
     /// </summary>
     void SetAllHitboxes(bool active)
     {
+        if (active && !_hitboxWasActive)
+            CombatSfx.PlayBossWhoosh(transform.position);
+
+        _hitboxWasActive = active;
         for (var i = 0; i < _hitboxes.Count; i++)
         {
             if (_hitboxes[i] != null)

@@ -51,6 +51,7 @@ public sealed class PlayerAttack : MonoBehaviour
     float _attackLockUntil;
     float _attack01HitboxEndNormalized = 0.34f;
     bool _comboQueued;
+    bool _hitboxWasActive;
 
     /// <summary>
     /// True mientras el clip de ataque no ha llegado a <see cref="movementUnlockNormalizedTime"/>; el motor anula desplazamiento.
@@ -113,13 +114,13 @@ public sealed class PlayerAttack : MonoBehaviour
 
         if (health != null && !health.IsAlive)
         {
-            swordHitbox?.SetHitboxActive(false);
+            SetSwordHitbox(false);
             return;
         }
 
         if (playerHitReact != null && playerHitReact.IsMovementLocked)
         {
-            swordHitbox?.SetHitboxActive(false);
+            SetSwordHitbox(false);
             return;
         }
 
@@ -171,7 +172,7 @@ public sealed class PlayerAttack : MonoBehaviour
 
         if (!TryGetActiveAttackState(out var stateInfo))
         {
-            swordHitbox.SetHitboxActive(false);
+            SetSwordHitbox(false);
             return;
         }
 
@@ -185,7 +186,7 @@ public sealed class PlayerAttack : MonoBehaviour
         // Tiempo del clip que ya está reproduciendo el Animator (respeta Start/End del FBX).
         var normalizedTime = stateInfo.normalizedTime;
         var active = normalizedTime >= startNorm && normalizedTime <= endNorm;
-        swordHitbox.SetHitboxActive(active);
+        SetSwordHitbox(active);
     }
 
     /// <summary>
@@ -287,7 +288,7 @@ public sealed class PlayerAttack : MonoBehaviour
         _comboQueued = false;
         _comboWindowRemaining = 0f;
         _attackLockUntil = 0f;
-        swordHitbox?.SetHitboxActive(false);
+        SetSwordHitbox(false);
     }
 
     /// <summary>
@@ -298,7 +299,7 @@ public sealed class PlayerAttack : MonoBehaviour
         _comboQueued = false;
         _comboWindowRemaining = 0f;
         _attackLockUntil = 0f;
-        swordHitbox?.SetHitboxActive(false);
+        SetSwordHitbox(false);
 
         if (animator != null)
             animator.CrossFadeInFixedTime(IdleStateName, CrossFadeDuration, 0, 0f);
@@ -316,9 +317,20 @@ public sealed class PlayerAttack : MonoBehaviour
         _attackLockUntil = Time.time + CrossFadeDuration;
         _swingId++;
         swordHitbox?.BeginSwing(_swingId);
-        swordHitbox?.SetHitboxActive(false);
+        SetSwordHitbox(false);
         animator.CrossFadeInFixedTime(stateName, CrossFadeDuration, 0, 0f);
-        CombatSfx.PlaySwordWhoosh(transform.position + Vector3.up);
+    }
+
+    /// <summary>
+    /// Enciende el collider y el whoosh solo al abrir la ventana de hitbox.
+    /// </summary>
+    void SetSwordHitbox(bool active)
+    {
+        if (active && !_hitboxWasActive)
+            CombatSfx.PlaySwordWhoosh(transform.position + Vector3.up);
+
+        _hitboxWasActive = active;
+        swordHitbox?.SetHitboxActive(active);
     }
 
     /// <summary>

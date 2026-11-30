@@ -3,13 +3,14 @@ using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Loop de combate al armar chase del jefe. Pitch y reverb según HP baja.
+/// Loop de combate al armar chase del jefe. Pitch oscila 1 semitono / 2 s y reverb según HP baja.
 /// </summary>
 [DefaultExecutionOrder(-700)]
 public sealed class HurtMusic : MonoBehaviour
 {
     public const string MusicAssetPath = "Assets/Audio/combat/The Argent Conclave.mp3";
-    const float MaxSemitones = 2f;
+    const float MaxSemitones = 1f;
+    const float OscillationSeconds = 2f;
     const float FadeSeconds = 0.8f;
     const float ReverbFloor = 0.3f;
 
@@ -31,6 +32,9 @@ public sealed class HurtMusic : MonoBehaviour
 
     /// <summary>Intensidad de herida actual tras el fundido.</summary>
     public float CurrentHurtIntensity => _currentIntensity;
+
+    /// <summary>Valor fundido 0–1 para SFX, sin crear instancias.</summary>
+    public static float LiveHurtIntensity => _instance != null ? _instance._currentIntensity : 0f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -155,13 +159,14 @@ public sealed class HurtMusic : MonoBehaviour
         if (_playerHealth == null)
             ApplyHurt();
 
-        if (Mathf.Approximately(_currentIntensity, _targetIntensity))
-            return;
+        if (!Mathf.Approximately(_currentIntensity, _targetIntensity))
+        {
+            _currentIntensity = Mathf.MoveTowards(
+                _currentIntensity,
+                _targetIntensity,
+                Mathf.Max(0f, dt) / FadeSeconds);
+        }
 
-        _currentIntensity = Mathf.MoveTowards(
-            _currentIntensity,
-            _targetIntensity,
-            Mathf.Max(0f, dt) / FadeSeconds);
         ApplyCurrent();
     }
 
@@ -211,7 +216,11 @@ public sealed class HurtMusic : MonoBehaviour
     void ApplyCurrent()
     {
         if (_source != null)
-            _source.pitch = Mathf.Pow(2f, -MaxSemitones * _currentIntensity / 12f);
+        {
+            var wave = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (2f * Mathf.PI / OscillationSeconds));
+            var semitones = -MaxSemitones * _currentIntensity * wave;
+            _source.pitch = Mathf.Pow(2f, semitones / 12f);
+        }
         ApplyReverb(_currentIntensity);
         HurtPresentation.SetIntensity(_currentIntensity);
     }

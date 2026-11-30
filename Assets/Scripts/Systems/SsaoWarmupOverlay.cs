@@ -103,12 +103,6 @@ public sealed class SsaoWarmupOverlay : MonoBehaviour
         if (elapsed < 0f)
             return;
 
-        if (FadeSeconds <= 0f)
-        {
-            Hide();
-            return;
-        }
-
         _group.alpha = 1f - Mathf.Clamp01(elapsed / FadeSeconds);
         if (_group.alpha <= 0.001f)
             Hide();

@@ -161630,11 +161630,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4193819835864191660, guid: fd14be389a95f6740bc0088b372bc285, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.03531128
+      value: 0.052967083
       objectReference: {fileID: 0}
     - target: {fileID: 4193819835864191660, guid: fd14be389a95f6740bc0088b372bc285, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.002077265
+      value: 0.00727011
       objectReference: {fileID: 0}
     - target: {fileID: 4942719100940569080, guid: fd14be389a95f6740bc0088b372bc285, type: 3}
       propertyPath: m_Enabled

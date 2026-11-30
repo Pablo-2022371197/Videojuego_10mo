@@ -157,9 +157,9 @@ public sealed class SfxEmitter : MonoBehaviour
         _reverb.dryLevel = 0f;
         _reverb.room = Mathf.Lerp(-10000f, -200f, amount);
         _reverb.roomHF = Mathf.Lerp(-10000f, -2800f, amount);
-        _reverb.reverbLevel = Mathf.Lerp(-10000f, 200f, amount);
+        _reverb.reverbLevel = Mathf.Lerp(-10000f, -150f, amount);
         _reverb.reverbDelay = Mathf.Lerp(0.06f, 0.14f, amount);
-        _reverb.decayTime = Mathf.Lerp(3.5f, 7.5f, amount);
+        _reverb.decayTime = Mathf.Lerp(2.4f, 5f, amount);
         _reverb.reflectionsLevel = Mathf.Lerp(-10000f, -4500f, amount);
         _reverb.reflectionsDelay = Mathf.Lerp(0.05f, 0.12f, amount);
         _reverb.diffusion = Mathf.Lerp(40f, 70f, amount);
