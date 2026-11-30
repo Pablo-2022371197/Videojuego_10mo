@@ -18,8 +18,8 @@ public static class FantasyHudBars
 
     const float LiquidLeft = 0.078f;
     const float LiquidRight = 0.922f;
-    const float LiquidBottom = 0.238f;
-    const float LiquidTop = 0.662f;
+    const float LiquidBottom = 0.250f;
+    const float LiquidTop = 0.692f;
 
     static readonly Color EmptyColor = new Color(0.05f, 0.018f, 0.012f, 1f);
 

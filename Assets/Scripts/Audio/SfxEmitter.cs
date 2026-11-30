@@ -80,7 +80,7 @@ public sealed class SfxEmitter : MonoBehaviour
         Source.priority = priority;
         Source.volume = volume;
         Source.pitch = pitch;
-        ApplyReverb(reverbAmount);
+        ApplyOpenAirReverb(reverbAmount);
         BeginPlay(clip);
     }
 
@@ -131,12 +131,40 @@ public sealed class SfxEmitter : MonoBehaviour
 
         _reverb.reverbPreset = AudioReverbPreset.User;
         _reverb.dryLevel = 0f;
-        _reverb.room = Mathf.Lerp(-10000f, -250f, amount);
-        _reverb.roomHF = Mathf.Lerp(-10000f, -600f, amount);
-        _reverb.reverbLevel = Mathf.Lerp(-10000f, -50f, amount);
-        _reverb.reverbDelay = Mathf.Lerp(0.03f, 0.08f, amount);
-        _reverb.decayTime = Mathf.Lerp(0.8f, 2.4f, amount);
-        _reverb.hfReference = 3500f;
+        _reverb.room = Mathf.Lerp(-10000f, -1200f, amount);
+        _reverb.roomHF = Mathf.Lerp(-10000f, -1800f, amount);
+        _reverb.reverbLevel = Mathf.Lerp(-10000f, -900f, amount);
+        _reverb.reverbDelay = Mathf.Lerp(0.02f, 0.04f, amount);
+        _reverb.decayTime = Mathf.Lerp(0.4f, 0.9f, amount);
+        _reverb.reflectionsLevel = Mathf.Lerp(-10000f, -2500f, amount);
+        _reverb.hfReference = 4000f;
+    }
+
+    /// <summary>
+    /// Eco de valle abierto: cola larga, pocas reflexiones cercanas. No suena a habitación.
+    /// </summary>
+    void ApplyOpenAirReverb(float amount)
+    {
+        if (_reverb == null)
+            return;
+        if (amount <= 0.001f)
+        {
+            _reverb.reverbPreset = AudioReverbPreset.Off;
+            return;
+        }
+
+        _reverb.reverbPreset = AudioReverbPreset.User;
+        _reverb.dryLevel = 0f;
+        _reverb.room = Mathf.Lerp(-10000f, -200f, amount);
+        _reverb.roomHF = Mathf.Lerp(-10000f, -2800f, amount);
+        _reverb.reverbLevel = Mathf.Lerp(-10000f, 200f, amount);
+        _reverb.reverbDelay = Mathf.Lerp(0.06f, 0.14f, amount);
+        _reverb.decayTime = Mathf.Lerp(3.5f, 7.5f, amount);
+        _reverb.reflectionsLevel = Mathf.Lerp(-10000f, -4500f, amount);
+        _reverb.reflectionsDelay = Mathf.Lerp(0.05f, 0.12f, amount);
+        _reverb.diffusion = Mathf.Lerp(40f, 70f, amount);
+        _reverb.density = Mathf.Lerp(15f, 35f, amount);
+        _reverb.hfReference = 2200f;
     }
 
     void Update()

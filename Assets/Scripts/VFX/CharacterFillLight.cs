@@ -10,7 +10,7 @@ public sealed class CharacterFillLight : MonoBehaviour
 {
     const float HeightMeters = 2.55f;
     const float ForwardMeters = 0.35f;
-    const float IntensityCandela = 10f;
+    const float IntensityCandela = 6f;
     const float RangeMeters = 4f;
 
     static readonly Color Ivory = new Color(1f, 0.92f, 0.78f);
@@ -20,11 +20,14 @@ public sealed class CharacterFillLight : MonoBehaviour
     void Awake()
     {
         Apply();
+        if (isActiveAndEnabled)
+            CharacterTopLight.EnsureOn(transform.parent != null ? transform.parent : transform);
     }
 
     void OnEnable()
     {
         Apply();
+        CharacterTopLight.EnsureOn(transform.parent != null ? transform.parent : transform);
     }
 
     void OnDisable()

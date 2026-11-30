@@ -22,7 +22,8 @@ public sealed class CombatSfx : MonoBehaviour
     const int ThunderPriority = 32;
     const float BossWhooshSemitones = -2f;
     const float BossWhooshBass = 0.82f;
-    const float CombatReverbFloor = 0.45f;
+    const float CombatReverbFloor = 0.12f;
+    const float ThunderFarReverbStart = 0.45f;
 
     static CombatSfx _instance;
 
@@ -220,9 +221,9 @@ public sealed class CombatSfx : MonoBehaviour
         var pan = listener != null ? PanFromListener(listener, strikePosition) : 0f;
         var volume = Mathf.Lerp(1f, ThunderFarVolume, t);
         var pitch = Mathf.Lerp(1f, ThunderFarPitch, t) + Random.Range(-CombatPitchJitter, CombatPitchJitter);
-        var reverb = Mathf.Max(CombatReverbFloor, t);
+        var far = Mathf.InverseLerp(ThunderFarReverbStart, 1f, t);
         var emitter = _pool.Get();
-        emitter.PlayThunder(clip, SfxGroup, listenerPos, pan, pitch, volume, reverb, ThunderPriority);
+        emitter.PlayThunder(clip, SfxGroup, listenerPos, pan, pitch, volume, far, ThunderPriority);
     }
 
     static Transform ResolveListener()
