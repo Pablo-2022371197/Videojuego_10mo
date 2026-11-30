@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Barras del pack Fantasy HUD: el marco se queda y un velo tapa el color que ya no es vida.
+/// Barras del pack Fantasy HUD: el marco se queda, un velo tapa lo vacío y un chip blancuzco marca el rastro.
 /// </summary>
 public static class FantasyHudBars
 {
@@ -77,10 +77,42 @@ public static class FantasyHudBars
         if (drain == null)
             return;
 
-        var cut = Mathf.Lerp(LiquidLeft, LiquidRight, Mathf.Clamp01(normalized));
-        drain.anchorMin = new Vector2(cut, LiquidBottom);
-        drain.anchorMax = new Vector2(LiquidRight, LiquidTop);
-        drain.offsetMin = Vector2.zero;
-        drain.offsetMax = Vector2.zero;
+        PlaceLiquid(drain, Mathf.Clamp01(normalized), 1f);
+    }
+
+    /// <summary>
+    /// Chip del rastro: cubre solo el tramo entre la vida actual y el borde que aún no se recorta.
+    /// El velo vacío empieza después de ese chip. Llamar tras <see cref="HealthBarTrail.Apply"/>.
+    /// </summary>
+    public static void ApplyTrail(RectTransform drain, RectTransform fill, RectTransform chip)
+    {
+        var red = fill != null ? fill.anchorMax.x : 0f;
+        var trail = chip != null ? chip.anchorMax.x : red;
+        SetChip(chip, red, trail);
+        SetDrain(drain, trail);
+    }
+
+    /// <summary>
+    /// Coloca el rectángulo del rastro en el líquido, de la vida actual al valor retrasado.
+    /// </summary>
+    public static void SetChip(RectTransform chip, float fromNormalized, float toNormalized)
+    {
+        if (chip == null)
+            return;
+
+        var start = Mathf.Clamp01(Mathf.Min(fromNormalized, toNormalized));
+        var end = Mathf.Clamp01(Mathf.Max(fromNormalized, toNormalized));
+        PlaceLiquid(chip, start, end);
+    }
+
+    static void PlaceLiquid(RectTransform rect, float fromNormalized, float toNormalized)
+    {
+        var left = Mathf.Lerp(LiquidLeft, LiquidRight, fromNormalized);
+        var right = Mathf.Lerp(LiquidLeft, LiquidRight, toNormalized);
+        rect.anchorMin = new Vector2(left, LiquidBottom);
+        rect.anchorMax = new Vector2(right, LiquidTop);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        rect.pivot = new Vector2(0.5f, 0.5f);
     }
 }

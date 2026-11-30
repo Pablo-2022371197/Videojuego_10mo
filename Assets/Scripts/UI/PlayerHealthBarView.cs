@@ -77,9 +77,6 @@ public sealed class PlayerHealthBarView : MonoBehaviour
             lifeGo.transform,
             EnemyHealthBarView.GetOrCreateBarSprite(),
             trailLogic.TrailColor);
-        var trailImage = trail.GetComponent<Image>();
-        if (trailImage != null)
-            trailImage.color = Color.clear;
         FantasyHudBars.CreateFrame(lifeGo.transform);
 
         var healGo = new GameObject("Heals", typeof(RectTransform));
@@ -210,7 +207,7 @@ public sealed class PlayerHealthBarView : MonoBehaviour
     }
 
     /// <summary>
-    /// Actualiza el rastro blancuzco y el fill rojo. Permanece visible al morir (barra vacía).
+    /// Actualiza vida, rastro blancuzco y cargas. Permanece visible al morir (barra vacía).
     /// </summary>
     void LateUpdate()
     {
@@ -223,9 +220,7 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         trail.Notify(normalized);
         trail.Tick(Time.deltaTime);
         trail.Apply(fillRect, trailRect, _trailGraphic);
-        if (_trailGraphic != null)
-            _trailGraphic.color = Color.clear;
-        FantasyHudBars.SetDrain(lifeDrain, fillRect.anchorMax.x);
+        FantasyHudBars.ApplyTrail(lifeDrain, fillRect, trailRect);
         RefreshCharges();
     }
 

@@ -66,9 +66,6 @@ public sealed class EnemyHealthBarView : MonoBehaviour
 
         var trailLogic = HealthBarTrail.CreateBound();
         var trailLayer = HealthBarTrail.EnsureChild(barRoot.transform, GetOrCreateBarSprite(), trailLogic.TrailColor);
-        var trailImage = trailLayer.GetComponent<Image>();
-        if (trailImage != null)
-            trailImage.color = Color.clear;
 
         var view = barRoot.AddComponent<EnemyHealthBarView>();
         view.fillRect = fill;
@@ -211,7 +208,7 @@ public sealed class EnemyHealthBarView : MonoBehaviour
     }
 
     /// <summary>
-    /// Actualiza rastro, fill y el despliegue horizontal. Alpha siempre 1.
+    /// Actualiza rastro, velo de vida y el despliegue horizontal. Alpha siempre 1.
     /// </summary>
     void LateUpdate()
     {
@@ -251,8 +248,6 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         trail.Notify(normalized);
         trail.Tick(Time.deltaTime);
         trail.Apply(fillRect, trailRect, _trailGraphic);
-        if (_trailGraphic != null)
-            _trailGraphic.color = Color.clear;
-        FantasyHudBars.SetDrain(_drain, fillRect.anchorMax.x);
+        FantasyHudBars.ApplyTrail(_drain, fillRect, trailRect);
     }
 }
