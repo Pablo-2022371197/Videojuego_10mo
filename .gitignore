@@ -114,3 +114,8 @@ $RECYCLE.BIN/
 /Assets/BK/PureNature_Volcano/Scenes/Volcano_Demo/OcclusionCullingData.asset
 /Assets/BK/PureNature_Volcano/Scenes/Volcano_Demo/OcclusionCullingData.asset.meta
 /Assets/Scenes/Volcan/OcclusionCullingData.asset
+
+.agents/
+.claude/
+.cursor/
+skills-lock.json

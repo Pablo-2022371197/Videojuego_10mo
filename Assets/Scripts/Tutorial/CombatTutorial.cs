@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -18,6 +19,7 @@ using UnityEditor;
 public sealed class CombatTutorial : MonoBehaviour
 {
     const string DevilAssetPath = "Assets/SimpleAssets/Demons/Devil/Prefab/Devil_Red (Origin).prefab";
+    const string DuendePrefabPath = "Assets/Prefabs/Enemies/Duende.prefab";
     const float AngelPushMeters = 14f;
     const float BossPushMeters = 12f;
     const float StickThreshold = 0.45f;
@@ -82,7 +84,7 @@ public sealed class CombatTutorial : MonoBehaviour
             return;
         }
 
-        if (Object.FindAnyObjectByType<CombatTutorial>() != null)
+        if (UnityEngine.Object.FindAnyObjectByType<CombatTutorial>() != null)
             return;
 
         _pendingAngel = reader.transform;
@@ -121,7 +123,7 @@ public sealed class CombatTutorial : MonoBehaviour
             return;
         }
 
-        if (Object.FindAnyObjectByType<CombatTutorial>() != null)
+        if (UnityEngine.Object.FindAnyObjectByType<CombatTutorial>() != null)
             return;
 
         var host = new GameObject("CombatTutorial");
@@ -235,11 +237,23 @@ public sealed class CombatTutorial : MonoBehaviour
         if (_promptRoot == null || _angel == null || _step == Step.Done)
             return;
 
-        _promptRoot.position = _angel.position + Vector3.up * 2.8f;
+        var worldPos = _angel.position + Vector3.up * 2.35f;
         var cam = Camera.main;
         if (cam == null)
             return;
 
+        if (IsWorldPromptBlocked(cam, worldPos))
+        {
+            var screen = cam.WorldToScreenPoint(_angel.position + Vector3.up * 1.8f);
+            if (screen.z < 0.2f)
+                screen.z = 0.2f;
+            screen.x = Mathf.Clamp(screen.x, Screen.width * 0.16f, Screen.width * 0.84f);
+            screen.y = Mathf.Clamp(screen.y, Screen.height * 0.22f, Screen.height * 0.72f);
+            var ray = cam.ScreenPointToRay(screen);
+            worldPos = ray.GetPoint(4.2f);
+        }
+
+        _promptRoot.position = worldPos;
         var away = _promptRoot.position - cam.transform.position;
         away.y = 0f;
         if (away.sqrMagnitude > 0.001f)
@@ -252,6 +266,24 @@ public sealed class CombatTutorial : MonoBehaviour
             if (_boss != null)
                 PlaceOnGround(_boss, _bossTarget);
         }
+    }
+
+    bool IsWorldPromptBlocked(Camera cam, Vector3 worldPos)
+    {
+        var viewport = cam.WorldToViewportPoint(worldPos);
+        if (viewport.z < 0.35f
+            || viewport.x < 0.08f || viewport.x > 0.92f
+            || viewport.y < 0.12f || viewport.y > 0.88f)
+            return true;
+
+        var origin = cam.transform.position + cam.transform.forward * 0.35f;
+        if (!Physics.Linecast(origin, worldPos, out var hit, ~0, QueryTriggerInteraction.Ignore))
+            return false;
+        if (hit.transform == null)
+            return false;
+        if (hit.transform == _angel || hit.transform.IsChildOf(_angel))
+            return false;
+        return true;
     }
 
     /// <summary>
@@ -320,14 +352,21 @@ public sealed class CombatTutorial : MonoBehaviour
         var pad = Gamepad.current;
         if (pad != null)
         {
-            var stick = pad.leftStick.ReadValue();
-            if (stick.magnitude >= StickThreshold
-                || pad.buttonWest.wasPressedThisFrame
+            if (pad.leftStick.ReadValue().magnitude >= 0.35f
+                || pad.rightStick.ReadValue().magnitude >= 0.35f
+                || pad.dpad.ReadValue().sqrMagnitude > 0.1f
                 || pad.buttonSouth.wasPressedThisFrame
-                || pad.buttonEast.wasPressedThisFrame
                 || pad.buttonNorth.wasPressedThisFrame
-                || pad.dpad.up.wasPressedThisFrame
-                || pad.rightStickButton.wasPressedThisFrame)
+                || pad.buttonEast.wasPressedThisFrame
+                || pad.buttonWest.wasPressedThisFrame
+                || pad.leftShoulder.wasPressedThisFrame
+                || pad.rightShoulder.wasPressedThisFrame
+                || pad.leftTrigger.wasPressedThisFrame
+                || pad.rightTrigger.wasPressedThisFrame
+                || pad.leftStickButton.wasPressedThisFrame
+                || pad.rightStickButton.wasPressedThisFrame
+                || pad.startButton.wasPressedThisFrame
+                || pad.selectButton.wasPressedThisFrame)
                 _preferGamepad = true;
         }
 
@@ -336,12 +375,12 @@ public sealed class CombatTutorial : MonoBehaviour
             _preferGamepad = false;
 
         var mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+        if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.delta.ReadValue().sqrMagnitude > 4f))
             _preferGamepad = false;
     }
 
     /// <summary>
-    /// Letra grande del paso, según el dispositivo.
+    /// Letra del paso según el dispositivo y el binding actual.
     /// </summary>
     void RefreshPrompt(bool gamepad)
     {
@@ -349,15 +388,59 @@ public sealed class CombatTutorial : MonoBehaviour
             return;
 
         if (_step == Step.Move)
-            SetLetters(gamepad ? "LS" : "WASD", "moverte", gamepad ? 150 : 110);
+            SetLetters(BindingGlyph("Move", gamepad, gamepad ? "LS" : "WASD"), "moverte", gamepad ? 72 : 56);
         else if (_step == Step.Dodge)
-            SetLetters(gamepad ? "B" : "SHIFT", "esquiva", gamepad ? 190 : 100);
+            SetLetters(BindingGlyph("Dodge", gamepad, gamepad ? "B" : "SHIFT"), "esquiva", 64);
         else if (_step == Step.Heal)
-            SetLetters(gamepad ? "ARRIBA" : "R", "curarte", gamepad ? 90 : 190);
+            SetLetters(BindingGlyph("Heal", gamepad, gamepad ? "ARRIBA" : "R"), "curarte", 56);
         else if (_step == Step.LockOn)
-            SetLetters(gamepad ? "R3" : "Q", "enfoca", gamepad ? 150 : 190);
+            SetLetters(BindingGlyph("LockOn", gamepad, gamepad ? "R3" : "Q"), "enfoca", 64);
         else
-            SetLetters(gamepad ? "X" : "CLICK", "golpea", gamepad ? 190 : 110);
+            SetLetters(BindingGlyph("Attack", gamepad, gamepad ? "X" : "CLICK"), "golpea", 64);
+    }
+
+    static string BindingGlyph(string actionName, bool gamepad, string fallback)
+    {
+        var asset = InputSystem.actions;
+        if (asset == null)
+            return fallback;
+        var action = asset.FindAction("Player/" + actionName, throwIfNotFound: false);
+        if (action == null)
+            return fallback;
+
+        for (var i = 0; i < action.bindings.Count; i++)
+        {
+            var binding = action.bindings[i];
+            var groups = binding.groups ?? string.Empty;
+            var path = binding.path ?? string.Empty;
+            var isPad = groups.IndexOf("Gamepad", StringComparison.OrdinalIgnoreCase) >= 0
+                || path.IndexOf("<Gamepad>", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (gamepad != isPad)
+                continue;
+            if (!gamepad && path.IndexOf("Arrow", StringComparison.OrdinalIgnoreCase) >= 0)
+                continue;
+            if (!gamepad && binding.isPartOfComposite)
+                continue;
+            if (binding.isComposite && gamepad)
+                continue;
+            if (binding.isComposite)
+            {
+                var display = action.GetBindingDisplayString(i, InputBinding.DisplayStringOptions.DontIncludeInteractions);
+                if (string.IsNullOrEmpty(display))
+                    return fallback;
+                display = display.Replace("/", " ").ToUpperInvariant();
+                if (actionName == "Move" && !gamepad && (display.IndexOf("FLECHA", StringComparison.OrdinalIgnoreCase) >= 0 || display.Length > 18))
+                    return fallback;
+                return display;
+            }
+
+            if (binding.isPartOfComposite)
+                continue;
+            var label = action.GetBindingDisplayString(i, InputBinding.DisplayStringOptions.DontIncludeInteractions);
+            return string.IsNullOrEmpty(label) ? fallback : label.ToUpperInvariant();
+        }
+
+        return fallback;
     }
 
     /// <summary>
@@ -366,13 +449,15 @@ public sealed class CombatTutorial : MonoBehaviour
     void SetLetters(string glyph, string caption, int glyphSize)
     {
         _glyph.text = glyph;
-        _glyph.fontSize = glyphSize;
+        _glyph.fontSize = 42;
         _glyphDepth.text = glyph;
-        _glyphDepth.fontSize = glyphSize;
+        _glyphDepth.fontSize = 72;
         _worldGlyph.text = glyph;
-        _worldGlyph.fontSize = glyphSize;
+        _worldGlyph.fontSize = 72;
         _caption.text = caption;
+        _caption.fontSize = 22;
         _captionDepth.text = caption;
+        _captionDepth.fontSize = 36;
     }
 
     /// <summary>
@@ -388,21 +473,24 @@ public sealed class CombatTutorial : MonoBehaviour
         _screenRoot = screen;
         var screenCanvas = screen.AddComponent<Canvas>();
         screenCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        screenCanvas.sortingOrder = 3500;
+        screenCanvas.sortingOrder = 150;
         var scaler = screen.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        _glyph = MakePlate(screen.transform, "Glyph", font, Gold, new Vector2(0f, -150f));
-        _glyph.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-        _glyph.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-        _glyph.rectTransform.pivot = new Vector2(0.5f, 1f);
-        _caption = MakePlate(screen.transform, "Caption", font, Gold, new Vector2(0f, -250f));
-        _caption.fontSize = 42;
-        _caption.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-        _caption.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-        _caption.rectTransform.pivot = new Vector2(0.5f, 1f);
+        _glyph = MakePlate(screen.transform, "Glyph", font, Gold, new Vector2(28f, -18f));
+        _glyph.fontSize = 42;
+        _glyph.rectTransform.anchorMin = new Vector2(0f, 1f);
+        _glyph.rectTransform.anchorMax = new Vector2(0f, 1f);
+        _glyph.rectTransform.pivot = new Vector2(0f, 1f);
+        _glyph.rectTransform.sizeDelta = new Vector2(420f, 56f);
+        _caption = MakePlate(screen.transform, "Caption", font, Gold, new Vector2(28f, -68f));
+        _caption.fontSize = 22;
+        _caption.rectTransform.anchorMin = new Vector2(0f, 1f);
+        _caption.rectTransform.anchorMax = new Vector2(0f, 1f);
+        _caption.rectTransform.pivot = new Vector2(0f, 1f);
+        _caption.rectTransform.sizeDelta = new Vector2(420f, 36f);
 
         var root = new GameObject("TutorialPrompt");
         root.transform.SetParent(transform, false);
@@ -413,10 +501,12 @@ public sealed class CombatTutorial : MonoBehaviour
         rect.sizeDelta = new Vector2(500f, 280f);
         rect.localScale = Vector3.one * 0.015f;
 
-        _glyphDepth = MakePlate(root.transform, "GlyphDepth", font, Depth, new Vector2(10f, -10f));
-        _worldGlyph = MakePlate(root.transform, "Glyph", font, Gold, new Vector2(0f, 20f));
-        _captionDepth = MakePlate(root.transform, "CaptionDepth", font, Depth, new Vector2(6f, -90f));
-        _captionDepth.fontSize = 48;
+        _glyphDepth = MakePlate(root.transform, "GlyphDepth", font, Depth, new Vector2(8f, -8f));
+        _glyphDepth.fontSize = 72;
+        _worldGlyph = MakePlate(root.transform, "Glyph", font, Gold, new Vector2(0f, 12f));
+        _worldGlyph.fontSize = 72;
+        _captionDepth = MakePlate(root.transform, "CaptionDepth", font, Depth, new Vector2(4f, -70f));
+        _captionDepth.fontSize = 36;
         RefreshPrompt(false);
     }
 
@@ -554,24 +644,42 @@ public sealed class CombatTutorial : MonoBehaviour
         var spot = _angel.position + ahead * DevilDistance;
         var instance = Instantiate(prefab);
         instance.name = "Duende";
-        var cleanup = instance.AddComponent<TutorialDevilCleanup>();
+        var cleanup = instance.GetComponent<TutorialDevilCleanup>();
+        if (cleanup == null)
+            cleanup = instance.AddComponent<TutorialDevilCleanup>();
         FixDevilMaterials(instance, cleanup);
         PlaceOnGround(instance.transform, spot);
         FitHeight(instance, 1.55f);
-        var body = instance.AddComponent<CapsuleCollider>();
-        body.height = 1.5f;
-        body.radius = 0.35f;
-        body.center = new Vector3(0f, 0.75f, 0f);
-        var rigidbody = instance.AddComponent<Rigidbody>();
-        rigidbody.isKinematic = true;
-        rigidbody.useGravity = false;
-        var health = instance.AddComponent<Health>();
+
+        var motor = instance.GetComponent<DuendeMotor>();
+        if (motor != null)
+            motor.HoldStill = true;
+        var agent = instance.GetComponent<UnityEngine.AI.NavMeshAgent>();
+        if (agent != null)
+            agent.enabled = false;
+
+        var health = instance.GetComponent<Health>();
+        if (health == null)
+        {
+            var body = instance.AddComponent<CapsuleCollider>();
+            body.height = 1.5f;
+            body.radius = 0.35f;
+            body.center = new Vector3(0f, 0.75f, 0f);
+            var rigidbody = instance.AddComponent<Rigidbody>();
+            rigidbody.isKinematic = true;
+            rigidbody.useGravity = false;
+            health = instance.AddComponent<Health>();
+        }
+
         health.ResetTo(1, destroyWhenDead: true);
         health.Died += cleanup.ReleaseNow;
-        var aim = new GameObject("DuendeAim");
-        aim.transform.SetParent(instance.transform, false);
-        aim.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-        aim.AddComponent<LockOnTarget>();
+        if (instance.GetComponentInChildren<LockOnTarget>() == null)
+        {
+            var aim = new GameObject("DuendeAim");
+            aim.transform.SetParent(instance.transform, false);
+            aim.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+            aim.AddComponent<LockOnTarget>();
+        }
 
         var look = _angel.position - instance.transform.position;
         look.y = 0f;
@@ -714,10 +822,16 @@ public sealed class CombatTutorial : MonoBehaviour
     static GameObject LoadDevil()
     {
 #if UNITY_EDITOR
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(DuendePrefabPath);
+        if (prefab != null)
+            return prefab;
         var asset = AssetDatabase.LoadAssetAtPath<GameObject>(DevilAssetPath);
         if (asset != null)
             return asset;
 #endif
+        var resourcePrefab = Resources.Load<GameObject>("Prefabs/Enemies/Duende");
+        if (resourcePrefab != null)
+            return resourcePrefab;
         return Resources.Load<GameObject>("Tutorial/DevilRed");
     }
 
@@ -726,7 +840,7 @@ public sealed class CombatTutorial : MonoBehaviour
     /// </summary>
     static Transform FindAngel()
     {
-        var readers = Object.FindObjectsByType<PlayerInputReader>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var readers = UnityEngine.Object.FindObjectsByType<PlayerInputReader>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         for (var i = 0; i < readers.Length; i++)
         {
             if (readers[i] != null)

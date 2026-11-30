@@ -121,6 +121,7 @@ public sealed class PlayerHealUse : MonoBehaviour
         }
 
         PlayHealParticles();
+        CombatSfx.PlayHealUse(transform.position + Vector3.up);
     }
 
     /// <summary>

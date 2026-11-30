@@ -222,6 +222,7 @@ public sealed class SwordHitbox : MonoBehaviour
         if (away.sqrMagnitude < 0.0001f)
             away = transform.forward;
         SoftParticleFactory.PlayBlood(point, away);
+        CombatSfx.PlaySwordFlesh(point);
     }
 
     /// <summary>
@@ -239,6 +240,7 @@ public sealed class SwordHitbox : MonoBehaviour
             return;
 
         SoftParticleFactory.PlayWallImpact(point, normal);
+        CombatSfx.PlaySwordWall(point);
         _hasPlayedWallVfxThisSwing = true;
     }
 

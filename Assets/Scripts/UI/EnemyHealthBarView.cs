@@ -45,7 +45,7 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         rootRect.anchorMax = new Vector2(0.5f, 1f);
         rootRect.pivot = new Vector2(0.5f, 0.5f);
         rootRect.anchoredPosition = new Vector2(0f, -92f);
-        rootRect.sizeDelta = new Vector2(680f, 158f);
+        rootRect.sizeDelta = new Vector2(544f, 126.4f);
         rootRect.localScale = new Vector3(0f, 1f, 1f);
 
         var group = barRoot.AddComponent<CanvasGroup>();
@@ -54,6 +54,7 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         group.alpha = 1f;
 
         FantasyHudBars.CreateArt(barRoot.transform, FantasyHudBars.HealthPath);
+        FantasyHudBars.CreateFrame(barRoot.transform);
         var drain = FantasyHudBars.CreateDrain(barRoot.transform);
 
         var fillGo = new GameObject("Fill", typeof(RectTransform));
@@ -74,7 +75,6 @@ public sealed class EnemyHealthBarView : MonoBehaviour
         view.canvasGroup = group;
         view._rootRect = rootRect;
         view._drain = drain;
-        FantasyHudBars.CreateFrame(barRoot.transform);
         view.Configure(lockOn, health);
         return view;
     }
@@ -195,8 +195,7 @@ public sealed class EnemyHealthBarView : MonoBehaviour
 
         if (trailRect == null)
         {
-            var blade = transform.Find("Blade");
-            var parent = blade != null ? blade : transform;
+            var parent = transform;
             trailRect = HealthBarTrail.EnsureChild(
                 parent,
                 GetOrCreateBarSprite(),

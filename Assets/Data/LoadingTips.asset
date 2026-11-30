@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 399c4ae13433e3b40adb4c0520de3771, type: 3}
+  m_Name: LoadingTips
+  m_EditorClassIdentifier: Assembly-CSharp::LoadingTips
+  entries:
+  - title: Sheol
+    body: "La Biblia hebrea llama as\xED a la morada de los muertos, un mundo subterr\xE1neo
+      envuelto en silencio. All\xED reinan la sombra y el polvo, y el Eclesiast\xE9s
+      lo describe vac\xEDo de obra, ciencia y sabidur\xEDa. El libro de Proverbios
+      le atribuye un hambre propia: nunca se sacia."
+  - title: Tronos
+    body: "Este coro ang\xE9lico ocupa la jerarqu\xEDa m\xE1s alta, junto a serafines
+      y querubines. La tradici\xF3n lo entiende como el asiento desde el que Dios
+      ejerce su juicio, firme y en orden. El arte suele pintarlo como ruedas aladas
+      cubiertas de ojos, una imagen heredada de las visiones de Ezequiel."
+  - title: Fe, esperanza y caridad
+    body: "Las tres virtudes teologales ense\xF1an a confiar en lo invisible, aguardar
+      lo prometido y amar con entrega. La primera carta a los Corintios las nombra
+      juntas y da a la caridad el primer lugar. El arte las representa con una cruz,
+      un ancla y un coraz\xF3n. El ancla viene de la carta a los Hebreos, que habla
+      de la esperanza como ancla del alma."
+  - title: "\xC1rbol de la Vida"
+    body: "El G\xE9nesis lo planta en medio del Ed\xE9n como signo de una vida que
+      perdura. Querubines y una espada encendida custodian el camino hasta \xE9l.
+      El Apocalipsis lo muestra de nuevo, con doce frutos y hojas que sanan a las
+      naciones. Los artistas lo han convertido en eje, en vid y en cruz que reverdece."
+  - title: "Querub\xEDn"
+    body: "En la visi\xF3n de Ezequiel lucen cuatro alas y cuatro rostros: hombre,
+      le\xF3n, buey y \xE1guila. Seg\xFAn el \xC9xodo, dos querubines de oro extend\xEDan
+      sus alas sobre el Arca de la Alianza. Su oficio es vigilar el umbral de lo
+      sagrado. Las alas del protagonista beben de esa estirpe de guardianes."
+  - title: "H\xE1gase la luz"
+    body: "El primer d\xEDa del G\xE9nesis, la luz irrumpe y queda separada de las
+      tinieblas. El sol, la luna y las estrellas aparecen despu\xE9s, en el cuarto
+      d\xEDa. Tres d\xEDas de luz anteriores al sol: un enigma que ha intrigado a
+      lectores durante siglos."
+  - title: Esquivar
+    body: "Un toque de Shift (mando: B) te aparta de un tir\xF3n. Sin direcci\xF3n,
+      sales hacia donde mira tu personaje; con WASD, hacia donde indiques seg\xFAn
+      la c\xE1mara. Aprovecha el tramo en que te desplazas, aunque el cuerpo siga
+      inclinado un instante m\xE1s. Mide el momento: con un solo toque oportuno basta."
+  - title: Fijar
+    body: "Pulsa Q (mando: clic del stick derecho) para fijar al objetivo m\xE1s
+      cercano a tu alcance. Mueve la mirada para cambiar de enemigo: el cercano tiene
+      preferencia y el lejano pide un gesto m\xE1s marcado. Vuelve a pulsar la misma
+      tecla para recuperar la c\xE1mara libre."
+  - title: 
+    body: 
+  - title: 
+    body: 
+  - title: 
+    body: 

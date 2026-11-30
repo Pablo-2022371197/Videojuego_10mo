@@ -83,6 +83,8 @@ public sealed class PlayerHitReact : MonoBehaviour
 
         if (animator != null)
             animator.CrossFadeInFixedTime(HitStateName, CrossFadeDuration, 0, 0f);
+
+        CombatSfx.PlayPlayerHurt(transform.position + Vector3.up);
     }
 
     bool IsLocomotionLocked()

@@ -178,6 +178,7 @@ public sealed class PlayerDodge : MonoBehaviour
         SoftParticleFactory.PlayDodge(
             transform.position + Vector3.up * 0.08f,
             -_dodgeDirection);
+        CombatSfx.PlayDodge(transform.position);
     }
 
     /// <summary>

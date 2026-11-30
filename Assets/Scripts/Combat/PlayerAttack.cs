@@ -318,6 +318,7 @@ public sealed class PlayerAttack : MonoBehaviour
         swordHitbox?.BeginSwing(_swingId);
         swordHitbox?.SetHitboxActive(false);
         animator.CrossFadeInFixedTime(stateName, CrossFadeDuration, 0, 0f);
+        CombatSfx.PlaySwordWhoosh(transform.position + Vector3.up);
     }
 
     /// <summary>

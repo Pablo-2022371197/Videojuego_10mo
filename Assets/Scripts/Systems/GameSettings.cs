@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
@@ -53,7 +54,7 @@ public struct GraphicsSettingsState
 }
 
 /// <summary>
-/// Resolución, pantalla completa, gráficos, overlay de hitboxes, velocidad de debug y overrides de teclas. Persistidos en PlayerPrefs.
+/// Resolución, pantalla completa, volúmenes, gráficos, overlay de hitboxes, velocidad de debug y overrides de teclas. Persistidos en PlayerPrefs.
 /// </summary>
 public static class GameSettings
 {
@@ -72,6 +73,23 @@ public static class GameSettings
     const string GraphicsFarClipKey = "settings.graphics.farClip";
     const string GraphicsExtraShadowsKey = "settings.graphics.additionalLightShadows";
     const string GraphicsSsaoKey = "settings.graphics.ssao";
+    const string MasterVolumeKey = "settings.audio.master";
+    const string MusicVolumeKey = "settings.audio.music";
+    const string SfxVolumeKey = "settings.audio.sfx";
+
+    /// <summary>Parámetro expuesto del grupo Master.</summary>
+    public const string MixerMasterParam = "MasterVol";
+
+    /// <summary>Parámetro expuesto del grupo Music.</summary>
+    public const string MixerMusicParam = "MusicVol";
+
+    /// <summary>Parámetro expuesto del grupo SFX.</summary>
+    public const string MixerSfxParam = "SFXVol";
+
+    /// <summary>Parámetro expuesto del grupo UI. Sigue el slider de sonidos.</summary>
+    public const string MixerUiParam = "UIVol";
+
+    const float MixerSilenceDb = -80f;
 
     /// <summary>Escala de render de Baja / mínimo del slider.</summary>
     public const float GraphicsMinRenderScale = 0.6f;
@@ -91,8 +109,11 @@ public static class GameSettings
     /// <summary>Alias histórico; Normal usa la distancia bloqueada.</summary>
     public const float GraphicsNormalShadowDistance = GraphicsLockedShadowDistance;
 
-    /// <summary>Far clip fijo: solo hasta donde la niebla del volcán deja ver. Más lejos no se dibuja.</summary>
-    public const float GraphicsLockedFarClip = 600f;
+    /// <summary>
+    /// Far clip fijo: cubre el mapa del volcán (~2.5 km, picos a ~2.2 km del spawn).
+    /// La oclusión horneada sigue sin dibujar lo que está tapado.
+    /// </summary>
+    public const float GraphicsLockedFarClip = 3600f;
 
     /// <summary>Alias histórico; el far clip ya no es un rango.</summary>
     public const float GraphicsMinFarClip = GraphicsLockedFarClip;
@@ -112,6 +133,21 @@ public static class GameSettings
 
     /// <summary>True si se pidió pantalla completa.</summary>
     public static bool SavedFullscreen => PlayerPrefs.GetInt(FullscreenKey, Screen.fullScreen ? 1 : 0) != 0;
+
+    /// <summary>True si hay una resolución guardada por el menú.</summary>
+    public static bool HasSavedDisplay => PlayerPrefs.HasKey(WidthKey) && PlayerPrefs.HasKey(HeightKey);
+
+    /// <summary>Volumen lineal 0–1 del bus Master.</summary>
+    public static float MasterVolume => Mathf.Clamp01(PlayerPrefs.GetFloat(MasterVolumeKey, 1f));
+
+    /// <summary>Volumen lineal 0–1 de música.</summary>
+    public static float MusicVolume => Mathf.Clamp01(PlayerPrefs.GetFloat(MusicVolumeKey, 1f));
+
+    /// <summary>Volumen lineal 0–1 de SFX y UI.</summary>
+    public static float SfxVolume => Mathf.Clamp01(PlayerPrefs.GetFloat(SfxVolumeKey, 1f));
+
+    /// <summary>Se dispara tras guardar y pedir un cambio de resolución (el Editor engancha el Game view).</summary>
+    public static event Action<int, int, bool> DisplayApplied;
 
     /// <summary>True si el overlay de hitboxes está encendido.</summary>
     public static bool HitboxDebugEnabled { get; private set; }
@@ -133,9 +169,10 @@ public static class GameSettings
         HitboxDebugEnabled = PlayerPrefs.GetInt(HitboxDebugKey, 0) != 0;
         DebugTimeScale = SnapDebugTimeScale(PlayerPrefs.GetFloat(TimeScaleKey, MaxDebugTimeScale));
         ApplyGameplayTimeScale();
-        if (PlayerPrefs.HasKey(WidthKey) && PlayerPrefs.HasKey(HeightKey))
+        if (HasSavedDisplay)
             ApplyDisplay(SavedWidth, SavedHeight, SavedFullscreen);
 
+        ApplyAudio();
         ApplyGraphics();
         if (!_sceneGraphicsHooked)
         {
@@ -242,6 +279,79 @@ public static class GameSettings
         var mode = fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
         Screen.SetResolution(width, height, mode);
         SaveDisplay(width, height, fullscreen);
+        DisplayApplied?.Invoke(width, height, fullscreen);
+    }
+
+    /// <summary>
+    /// Volumen general (Master) 0–1. 0 silencia todo el mixer.
+    /// </summary>
+    public static void SetMasterVolume(float linear)
+    {
+        SetVolume(MasterVolumeKey, MixerMasterParam, linear);
+    }
+
+    /// <summary>
+    /// Volumen de música 0–1.
+    /// </summary>
+    public static void SetMusicVolume(float linear)
+    {
+        SetVolume(MusicVolumeKey, MixerMusicParam, linear);
+    }
+
+    /// <summary>
+    /// Volumen de sonidos (SFX + UI) 0–1.
+    /// </summary>
+    public static void SetSfxVolume(float linear)
+    {
+        linear = Mathf.Clamp01(linear);
+        PlayerPrefs.SetFloat(SfxVolumeKey, linear);
+        PlayerPrefs.Save();
+        ApplyMixerParam(MixerSfxParam, linear);
+        ApplyMixerParam(MixerUiParam, linear);
+    }
+
+    /// <summary>
+    /// Escribe los volúmenes guardados en el mixer.
+    /// </summary>
+    public static void ApplyAudio()
+    {
+        ApplyMixerParam(MixerMasterParam, MasterVolume);
+        ApplyMixerParam(MixerMusicParam, MusicVolume);
+        ApplyMixerParam(MixerSfxParam, SfxVolume);
+        ApplyMixerParam(MixerUiParam, SfxVolume);
+    }
+
+    static void SetVolume(string key, string param, float linear)
+    {
+        linear = Mathf.Clamp01(linear);
+        PlayerPrefs.SetFloat(key, linear);
+        PlayerPrefs.Save();
+        ApplyMixerParam(param, linear);
+    }
+
+    static void ApplyMixerParam(string param, float linear)
+    {
+        var mixer = ResolveMixer();
+        if (mixer == null)
+            return;
+
+        mixer.SetFloat(param, LinearToDecibels(linear));
+    }
+
+    static AudioMixer ResolveMixer()
+    {
+        var library = SfxLibrary.LoadDefault();
+        return library != null ? library.Mixer : null;
+    }
+
+    /// <summary>
+    /// 0 → -80 dB, 1 → 0 dB.
+    /// </summary>
+    public static float LinearToDecibels(float linear)
+    {
+        if (linear <= 0.0001f)
+            return MixerSilenceDb;
+        return Mathf.Log10(linear) * 20f;
     }
 
     /// <summary>

@@ -47,7 +47,7 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         rootRect.anchorMax = Vector2.zero;
         rootRect.pivot = Vector2.zero;
         rootRect.anchoredPosition = new Vector2(24f, 20f);
-        rootRect.sizeDelta = new Vector2(360f, 176f);
+        rootRect.sizeDelta = new Vector2(288f, 140.8f);
 
         var group = barRoot.AddComponent<CanvasGroup>();
         group.blocksRaycasts = false;
@@ -60,8 +60,9 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         lifeRect.anchorMax = new Vector2(1f, 1f);
         lifeRect.pivot = new Vector2(0.5f, 1f);
         lifeRect.anchoredPosition = Vector2.zero;
-        lifeRect.sizeDelta = new Vector2(0f, 84f);
+        lifeRect.sizeDelta = new Vector2(0f, 67.2f);
         FantasyHudBars.CreateArt(lifeGo.transform, FantasyHudBars.HealthPath);
+        FantasyHudBars.CreateFrame(lifeGo.transform);
         var lifeDrain = FantasyHudBars.CreateDrain(lifeGo.transform);
 
         var fillGo = new GameObject("Fill", typeof(RectTransform));
@@ -77,7 +78,6 @@ public sealed class PlayerHealthBarView : MonoBehaviour
             lifeGo.transform,
             EnemyHealthBarView.GetOrCreateBarSprite(),
             trailLogic.TrailColor);
-        FantasyHudBars.CreateFrame(lifeGo.transform);
 
         var healGo = new GameObject("Heals", typeof(RectTransform));
         healGo.transform.SetParent(barRoot.transform, false);
@@ -86,8 +86,9 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         healRect.anchorMax = new Vector2(1f, 0f);
         healRect.pivot = new Vector2(0.5f, 0f);
         healRect.anchoredPosition = Vector2.zero;
-        healRect.sizeDelta = new Vector2(0f, 84f);
+        healRect.sizeDelta = new Vector2(0f, 67.2f);
         FantasyHudBars.CreateArt(healGo.transform, FantasyHudBars.ManaPath);
+        FantasyHudBars.CreateFrame(healGo.transform);
         var healDrain = FantasyHudBars.CreateDrain(healGo.transform);
 
         var view = barRoot.AddComponent<PlayerHealthBarView>();
@@ -96,7 +97,6 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         view.trail = trailLogic;
         view.lifeDrain = lifeDrain;
         view.healDrain = healDrain;
-        FantasyHudBars.CreateFrame(healGo.transform);
         view.Configure(health);
         return view;
     }

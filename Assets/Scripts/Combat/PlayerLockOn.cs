@@ -157,6 +157,7 @@ public sealed class PlayerLockOn : MonoBehaviour
         _currentTarget = nearest;
         _lookWasCentered = true;
         _mouseFlickAccum = Vector2.zero;
+        CombatSfx.PlayLockOn(nearest.transform.position);
     }
 
     /// <summary>

@@ -34,12 +34,32 @@ public sealed class GamePause : MonoBehaviour
     bool _cursorVisibleBeforePause;
 
     /// <summary>
-    /// Arranca el menú de pausa al cargar una escena (Volcán, mapa, bootstrap).
+    /// AfterSceneLoad solo corre en la primera escena (el menú). Jugar carga el
+    /// volcán después: hay que enganchar sceneLoaded para crear la pausa y
+    /// devolver el mapa Player (WASD). El mapa UI del menú se queda encendido
+    /// si nadie lo apaga.
     /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Boot()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void BootstrapAfterSceneLoad()
     {
         EnsureInScene();
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name == MainMenuSceneName)
+            return;
+
+        var pause = EnsureInScene();
+        if (pause != null && !IsPaused)
+            pause.EnableGameplayMaps();
     }
 
     /// <summary>
@@ -104,6 +124,8 @@ public sealed class GamePause : MonoBehaviour
         PauseMenuView.EnsureInScene();
         CombatDebugDrawer.EnsureInScene();
         GameSettings.ApplyGraphics();
+        if (!IsPaused && !InMainMenu())
+            EnableGameplayMaps();
     }
 
     /// <summary>
@@ -239,6 +261,8 @@ public sealed class GamePause : MonoBehaviour
         _uiMap?.Enable();
         if (PauseMenuView.Instance != null)
             PauseMenuView.Instance.Hide();
+
+        HurtMusic.StopIfPlaying();
 
         var overlay = FindFirstObjectByType<SsaoWarmupOverlay>();
         if (overlay != null)

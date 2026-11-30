@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -53,6 +54,9 @@ public sealed class BossMotor : MonoBehaviour
     /// <summary>True tras armar chase (pad o 20 m). Permanente.</summary>
     public bool ChaseArmed => _chaseArmed;
 
+    /// <summary>Se dispara una vez al armar el chase.</summary>
+    public static event Action ChaseArmedChanged;
+
     /// <summary>El Arcángel, o null si aún no está en escena.</summary>
     public PlayerMotor Player => _player;
 
@@ -96,7 +100,11 @@ public sealed class BossMotor : MonoBehaviour
     /// </summary>
     public void ArmChase()
     {
+        if (_chaseArmed)
+            return;
         _chaseArmed = true;
+        CombatSfx.PlayBossAggro(transform.position);
+        ChaseArmedChanged?.Invoke();
     }
 
     /// <summary>

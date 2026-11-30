@@ -113,6 +113,10 @@ public sealed class MainMenuView : MonoBehaviour
                 behaviours[i].enabled = false;
         }
 
+        var lights = angel.GetComponentsInChildren<Light>(true);
+        for (var i = 0; i < lights.Length; i++)
+            lights[i].enabled = false;
+
         var bodies = angel.GetComponentsInChildren<Rigidbody>(true);
         for (var i = 0; i < bodies.Length; i++)
         {
@@ -397,9 +401,12 @@ public sealed class MainMenuView : MonoBehaviour
             return;
 
         _busy = true;
-        var screen = VolcanoLoadingScreen.Create();
-        DontDestroyOnLoad(screen.gameObject);
-        screen.Begin(GameSceneName);
+        IntroTrailer.PlayThen(() =>
+        {
+            var screen = VolcanoLoadingScreen.Create();
+            DontDestroyOnLoad(screen.gameObject);
+            screen.Begin(GameSceneName);
+        });
     }
 
     /// <summary>
@@ -713,6 +720,19 @@ public sealed class MainMenuButton : Button, ISelectHandler, IDeselectHandler
     {
         base.OnSelect(eventData);
         _held = true;
+        CombatSfx.PlayUiHover();
+    }
+
+    public override void OnPointerClick(PointerEventData eventData)
+    {
+        CombatSfx.PlayUiClick();
+        base.OnPointerClick(eventData);
+    }
+
+    public override void OnSubmit(BaseEventData eventData)
+    {
+        CombatSfx.PlayUiClick();
+        base.OnSubmit(eventData);
     }
 
     /// <summary>
@@ -722,171 +742,5 @@ public sealed class MainMenuButton : Button, ISelectHandler, IDeselectHandler
     {
         base.OnDeselect(eventData);
         _held = false;
-    }
-}
-
-/// <summary>
-/// Imagen del volcán y barra de 0 a 100. Entra a la escena solo al llegar a 100.
-/// </summary>
-public sealed class VolcanoLoadingScreen : MonoBehaviour
-{
-    const string ArtResource = "UI/VolcanoLoading";
-
-    Image _fill;
-    Text _percent;
-
-    /// <summary>
-    /// Arma el lienzo a pantalla completa.
-    /// </summary>
-    public static VolcanoLoadingScreen Create()
-    {
-        var canvasGo = new GameObject("VolcanoLoading");
-        var canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 8000;
-        var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
-        canvasGo.AddComponent<GraphicRaycaster>();
-
-        var artGo = new GameObject("Art");
-        artGo.transform.SetParent(canvasGo.transform, false);
-        var art = artGo.AddComponent<RawImage>();
-        art.texture = Resources.Load<Texture2D>(ArtResource);
-        art.color = art.texture != null ? Color.white : new Color(0.12f, 0.03f, 0.02f, 1f);
-        art.raycastTarget = true;
-        Stretch(art.rectTransform);
-
-        var shadeGo = new GameObject("Shade");
-        shadeGo.transform.SetParent(canvasGo.transform, false);
-        var shade = shadeGo.AddComponent<Image>();
-        shade.color = new Color(0f, 0f, 0f, 0.55f);
-        shade.raycastTarget = false;
-        var shadeRect = shade.rectTransform;
-        shadeRect.anchorMin = new Vector2(0f, 0f);
-        shadeRect.anchorMax = new Vector2(1f, 0f);
-        shadeRect.pivot = new Vector2(0.5f, 0f);
-        shadeRect.anchoredPosition = Vector2.zero;
-        shadeRect.sizeDelta = new Vector2(0f, 220f);
-
-        var font = Resources.Load<Font>("UI/Cinzel");
-        if (font == null)
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
-        var percent = CreateLabel(canvasGo.transform, font, "0%", 28);
-        var percentRect = percent.rectTransform;
-        percentRect.anchorMin = new Vector2(0.5f, 0f);
-        percentRect.anchorMax = new Vector2(0.5f, 0f);
-        percentRect.pivot = new Vector2(0.5f, 0f);
-        percentRect.anchoredPosition = new Vector2(0f, 78f);
-        percentRect.sizeDelta = new Vector2(240f, 40f);
-
-        var trackGo = new GameObject("Track");
-        trackGo.transform.SetParent(canvasGo.transform, false);
-        var track = trackGo.AddComponent<Image>();
-        track.color = new Color(0.05f, 0.02f, 0.02f, 0.92f);
-        track.raycastTarget = false;
-        var trackRect = track.rectTransform;
-        trackRect.anchorMin = new Vector2(0f, 0f);
-        trackRect.anchorMax = new Vector2(1f, 0f);
-        trackRect.pivot = new Vector2(0.5f, 0f);
-        trackRect.anchoredPosition = new Vector2(0f, 36f);
-        trackRect.sizeDelta = new Vector2(-96f, 22f);
-
-        var fillGo = new GameObject("Fill");
-        fillGo.transform.SetParent(trackGo.transform, false);
-        var fill = fillGo.AddComponent<Image>();
-        fill.color = new Color(0.95f, 0.55f, 0.16f, 1f);
-        fill.raycastTarget = false;
-        var fillRect = fill.rectTransform;
-        fillRect.anchorMin = Vector2.zero;
-        fillRect.anchorMax = new Vector2(0f, 1f);
-        fillRect.offsetMin = Vector2.zero;
-        fillRect.offsetMax = Vector2.zero;
-
-        var screen = canvasGo.AddComponent<VolcanoLoadingScreen>();
-        screen._fill = fill;
-        screen._percent = percent;
-        screen.SetProgress(0f);
-        return screen;
-    }
-
-    /// <summary>
-    /// La barra sube de uno en uno. El mapa se abre antes del 100, tapado por esta pantalla.
-    /// </summary>
-    public void Begin(string sceneName)
-    {
-        StartCoroutine(LoadRoutine(sceneName));
-    }
-
-    System.Collections.IEnumerator LoadRoutine(string sceneName)
-    {
-        Time.timeScale = 1f;
-        var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
-        if (op == null)
-        {
-            SceneManager.LoadScene(sceneName);
-            Destroy(gameObject);
-            yield break;
-        }
-
-        op.allowSceneActivation = false;
-        var shown = 0f;
-        while (shown < 0.55f || op.progress < 0.9f)
-        {
-            var cap = op.progress >= 0.9f ? 0.55f : Mathf.Clamp01(op.progress / 0.9f) * 0.55f;
-            shown = Mathf.MoveTowards(shown, cap, 0.4f * Time.unscaledDeltaTime);
-            SetProgress(shown);
-            yield return null;
-        }
-
-        op.allowSceneActivation = true;
-        while (!op.isDone)
-            yield return null;
-
-        for (var i = 0; i < 5; i++)
-            yield return new WaitForEndOfFrame();
-
-        while (shown < 1f)
-        {
-            shown = Mathf.MoveTowards(shown, 1f, 0.5f * Time.unscaledDeltaTime);
-            SetProgress(shown);
-            yield return null;
-        }
-
-        Destroy(gameObject);
-    }
-
-    void SetProgress(float value)
-    {
-        var t = Mathf.Clamp01(value);
-        if (_fill != null)
-            _fill.rectTransform.anchorMax = new Vector2(t, 1f);
-        if (_percent != null)
-            _percent.text = Mathf.RoundToInt(t * 100f) + "%";
-    }
-
-    static Text CreateLabel(Transform parent, Font font, string value, int size)
-    {
-        var go = new GameObject(value);
-        go.transform.SetParent(parent, false);
-        var text = go.AddComponent<Text>();
-        text.font = font;
-        text.text = value;
-        text.fontSize = size;
-        text.fontStyle = FontStyle.Bold;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.color = new Color(0.96f, 0.82f, 0.45f, 1f);
-        text.raycastTarget = false;
-        return text;
-    }
-
-    static void Stretch(RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
     }
 }

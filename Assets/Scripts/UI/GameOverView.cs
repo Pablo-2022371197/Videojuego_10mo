@@ -135,6 +135,7 @@ public sealed class GameOverView : MonoBehaviour
         _busy = true;
         IsOpen = false;
         Time.timeScale = 1f;
+        HurtMusic.StopIfPlaying();
         if (GamePause.Instance != null)
             GamePause.Instance.RestoreGameplayInput();
         CombatTutorial.SkipNextVisit();
@@ -151,6 +152,7 @@ public sealed class GameOverView : MonoBehaviour
 
         _busy = true;
         IsOpen = false;
+        HurtMusic.StopIfPlaying();
         if (GamePause.Instance != null)
         {
             GamePause.Instance.ReturnToMainMenu();

@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 /// <summary>
-/// Menú de pausa construido en runtime: Continuar, Configuración (resolución, gráficos, teclas, hitboxes y velocidad) y Salir.
+/// Menú de pausa construido en runtime: Continuar, Configuración (resolución, gráficos, tabla teclado/mando, hitboxes y velocidad) y Salir.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class PauseMenuView : MonoBehaviour
@@ -76,7 +76,15 @@ public sealed class PauseMenuView : MonoBehaviour
     Toggle _hitboxDebugToggle;
     Slider _timeScaleSlider;
     Text _timeScaleValueLabel;
+    Slider _masterVolumeSlider;
+    Text _masterVolumeLabel;
+    Slider _musicVolumeSlider;
+    Text _musicVolumeLabel;
+    Slider _sfxVolumeSlider;
+    Text _sfxVolumeLabel;
+    Text _displayStatusLabel;
     bool _ignoreGraphicsUi;
+    bool _ignoreAudioUi;
     Vector2Int[] _resolutions = Array.Empty<Vector2Int>();
     readonly List<RebindRow> _rebindRows = new List<RebindRow>();
     InputActionRebindingExtensions.RebindingOperation _rebindOperation;
@@ -183,6 +191,7 @@ public sealed class PauseMenuView : MonoBehaviour
         CancelRebind();
         RefreshDisplayControls();
         RefreshQualityDropdown();
+        RefreshAudioSliders();
         RefreshBindingLabels();
     }
 
@@ -235,7 +244,7 @@ public sealed class PauseMenuView : MonoBehaviour
         CreateButton(_rootPanel.transform, "Configuración", ShowSettings);
         CreateButton(_rootPanel.transform, "Salir", () => GamePause.Instance?.ReturnToMainMenu());
 
-        _settingsPanel = CreatePanel(transform, "SettingsPanel", new Vector2(560f, 860f));
+        _settingsPanel = CreatePanel(transform, "SettingsPanel", new Vector2(1020f, 760f));
         var settingsLayout = _settingsPanel.AddComponent<VerticalLayoutGroup>();
         ConfigureLayout(settingsLayout, 14f, 10f);
         _settingsPanel.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -243,7 +252,7 @@ public sealed class PauseMenuView : MonoBehaviour
         CreateTitle(_settingsPanel.transform, "Configuración", 28);
 
         var displayRow = CreateUIObject("DisplayAndQualityRow", _settingsPanel.transform);
-        displayRow.AddComponent<LayoutElement>().preferredHeight = 186f;
+        displayRow.AddComponent<LayoutElement>().preferredHeight = 248f;
         var displayRowLayout = displayRow.AddComponent<HorizontalLayoutGroup>();
         displayRowLayout.spacing = 12f;
         displayRowLayout.childAlignment = TextAnchor.UpperCenter;
@@ -256,7 +265,11 @@ public sealed class PauseMenuView : MonoBehaviour
         CreateLabel(resolutionColumn, "Resolución", 18, FontStyle.Normal);
         _resolutionDropdown = CreateDropdown(resolutionColumn, "ResolutionDropdown");
         _fullscreenToggle = CreateLabeledToggle(resolutionColumn, "Pantalla completa");
-        CreateButton(resolutionColumn, "Aplicar resolución", ApplyDisplay);
+        CreateButton(resolutionColumn, "Aplicar resolución", () => ApplyDisplay());
+        _displayStatusLabel = CreateLabel(resolutionColumn, string.Empty, 14, FontStyle.Normal);
+        _displayStatusLabel.alignment = TextAnchor.MiddleCenter;
+        _displayStatusLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+        _displayStatusLabel.GetComponent<LayoutElement>().preferredHeight = 36f;
 
         var qualityColumn = CreateSettingsColumn(displayRow.transform, "QualityColumn");
         var qualityLabel = CreateLabel(qualityColumn, "Calidad gráfica", 18, FontStyle.Normal);
@@ -267,15 +280,16 @@ public sealed class PauseMenuView : MonoBehaviour
         var advancedButton = CreateButton(qualityColumn, "Opciones avanzadas", ShowAdvancedGraphics);
         AttachGraphicsTooltip(advancedButton.gameObject, TipAdvanced);
 
-        CreateLabel(_settingsPanel.transform, "Controles", 20, FontStyle.Bold);
-        AddRebindRow("Mover arriba", MoveActionName, "up");
-        AddRebindRow("Mover abajo", MoveActionName, "down");
-        AddRebindRow("Mover izquierda", MoveActionName, "left");
-        AddRebindRow("Mover derecha", MoveActionName, "right");
-        AddRebindRow("Atacar", AttackActionName, null);
-        AddRebindRow("Fijar objetivo", LockOnActionName, null);
-        AddRebindRow("Esquivar", DodgeActionName, null);
-        AddRebindRow("Curar", HealActionName, null);
+        var audioColumn = CreateSettingsColumn(displayRow.transform, "AudioColumn");
+        CreateLabel(audioColumn, "Audio", 18, FontStyle.Normal);
+        _masterVolumeSlider = CreateLabeledSlider(audioColumn, "General", 0f, 1f, false, null, out _masterVolumeLabel);
+        _masterVolumeSlider.onValueChanged.AddListener(OnMasterVolumeChanged);
+        _musicVolumeSlider = CreateLabeledSlider(audioColumn, "Música", 0f, 1f, false, null, out _musicVolumeLabel);
+        _musicVolumeSlider.onValueChanged.AddListener(OnMusicVolumeChanged);
+        _sfxVolumeSlider = CreateLabeledSlider(audioColumn, "Sonidos", 0f, 1f, false, null, out _sfxVolumeLabel);
+        _sfxVolumeSlider.onValueChanged.AddListener(OnSfxVolumeChanged);
+
+        BuildControlsTable(_settingsPanel.transform);
 
         CreateButton(_settingsPanel.transform, "Restablecer controles", ResetBindings);
 
@@ -304,47 +318,198 @@ public sealed class PauseMenuView : MonoBehaviour
     }
 
     /// <summary>
-    /// Fila etiqueta + binding actual + botón Cambiar.
+    /// Tabla Acción | Teclado y ratón | Mando. El stick de movimiento no se rebindea.
     /// </summary>
-    void AddRebindRow(string label, string actionName, string compositePart)
+    void BuildControlsTable(Transform parent)
     {
-        var row = CreateUIObject("Rebind_" + label, _settingsPanel.transform);
-        var rowRect = row.GetComponent<RectTransform>();
-        rowRect.sizeDelta = new Vector2(0f, 40f);
+        CreateLabel(parent, "Controles", 20, FontStyle.Bold);
+
+        var table = CreateUIObject("ControlsTable", parent);
+        var tableLayout = table.AddComponent<VerticalLayoutGroup>();
+        tableLayout.spacing = 4f;
+        tableLayout.padding = new RectOffset(0, 0, 0, 0);
+        tableLayout.childAlignment = TextAnchor.UpperCenter;
+        tableLayout.childForceExpandWidth = true;
+        tableLayout.childForceExpandHeight = false;
+        tableLayout.childControlWidth = true;
+        tableLayout.childControlHeight = true;
+
+        CreateControlsHeader(table.transform);
+        AddControlsTableRow(table.transform, "Mover arriba", MoveActionName, "up", keyboard: true, gamepad: false, "Stick izq");
+        AddControlsTableRow(table.transform, "Mover abajo", MoveActionName, "down", keyboard: true, gamepad: false, "—");
+        AddControlsTableRow(table.transform, "Mover izquierda", MoveActionName, "left", keyboard: true, gamepad: false, "—");
+        AddControlsTableRow(table.transform, "Mover derecha", MoveActionName, "right", keyboard: true, gamepad: false, "—");
+        AddControlsTableRow(table.transform, "Atacar", AttackActionName, null, keyboard: true, gamepad: true, null);
+        AddControlsTableRow(table.transform, "Fijar objetivo", LockOnActionName, null, keyboard: true, gamepad: true, null);
+        AddControlsTableRow(table.transform, "Esquivar", DodgeActionName, null, keyboard: true, gamepad: true, null);
+        AddControlsTableRow(table.transform, "Curar", HealActionName, null, keyboard: true, gamepad: true, null);
+    }
+
+    /// <summary>
+    /// Cabecera de la tabla de controles.
+    /// </summary>
+    void CreateControlsHeader(Transform table)
+    {
+        var row = CreateUIObject("ControlsHeader", table);
+        row.AddComponent<LayoutElement>().preferredHeight = 34f;
+        var background = row.AddComponent<Image>();
+        background.color = new Color(0.18f, 0.06f, 0.05f, 0.95f);
+        background.raycastTarget = false;
         var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 10f;
+        layout.spacing = 8f;
+        layout.padding = new RectOffset(4, 4, 2, 2);
         layout.childAlignment = TextAnchor.MiddleLeft;
-        layout.childForceExpandWidth = false;
+        layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = true;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
+
+        var action = CreateLabel(row.transform, "Acción", 15, FontStyle.Bold);
+        action.alignment = TextAnchor.MiddleLeft;
+        action.color = TitleGold;
+        ApplyActionColumnLayout(action.GetComponent<LayoutElement>());
+
+        var keyboard = CreateLabel(row.transform, "Teclado y ratón", 15, FontStyle.Bold);
+        keyboard.alignment = TextAnchor.MiddleCenter;
+        keyboard.color = TitleGold;
+        ApplyDeviceColumnLayout(keyboard.GetComponent<LayoutElement>());
+
+        var gamepad = CreateLabel(row.transform, "Mando", 15, FontStyle.Bold);
+        gamepad.alignment = TextAnchor.MiddleCenter;
+        gamepad.color = TitleGold;
+        ApplyDeviceColumnLayout(gamepad.GetComponent<LayoutElement>());
+    }
+
+    /// <summary>
+    /// Una fila de la tabla: nombre de la acción + celda de teclado + celda de mando.
+    /// </summary>
+    void AddControlsTableRow(
+        Transform table,
+        string label,
+        string actionName,
+        string compositePart,
+        bool keyboard,
+        bool gamepad,
+        string gamepadStaticText)
+    {
+        var row = CreateUIObject("ControlRow_" + label, table);
         row.AddComponent<LayoutElement>().preferredHeight = 40f;
+        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.padding = new RectOffset(4, 4, 2, 2);
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = true;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
 
         var nameText = CreateLabel(row.transform, label, 16, FontStyle.Normal);
         nameText.alignment = TextAnchor.MiddleLeft;
-        nameText.GetComponent<LayoutElement>().flexibleWidth = 1.4f;
+        ApplyActionColumnLayout(nameText.GetComponent<LayoutElement>());
 
-        var bindingText = CreateLabel(row.transform, "—", 16, FontStyle.Bold);
+        AddRebindCell(row.transform, label, actionName, compositePart, gamepad: false, rebindable: keyboard, staticText: null);
+        AddRebindCell(row.transform, label, actionName, compositePart, gamepad: true, rebindable: gamepad, staticText: gamepadStaticText);
+    }
+
+    /// <summary>
+    /// Celda de dispositivo: binding + Cambiar, o texto fijo si no se rebindea.
+    /// </summary>
+    void AddRebindCell(
+        Transform parent,
+        string label,
+        string actionName,
+        string compositePart,
+        bool gamepad,
+        bool rebindable,
+        string staticText)
+    {
+        var cell = CreateUIObject(gamepad ? "GamepadCell" : "KeyboardCell", parent);
+        ApplyDeviceColumnLayout(cell.AddComponent<LayoutElement>());
+        var layout = cell.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = true;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+
+        if (!rebindable)
+        {
+            var text = CreateLabel(cell.transform, staticText ?? string.Empty, 16, FontStyle.Bold);
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(Ink.r, Ink.g, Ink.b, 0.72f);
+            text.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            return;
+        }
+
+        var bindingText = CreateLabel(cell.transform, "—", 16, FontStyle.Bold);
         bindingText.alignment = TextAnchor.MiddleCenter;
         bindingText.color = Accent;
         var bindingLayout = bindingText.GetComponent<LayoutElement>();
-        bindingLayout.preferredWidth = 150f;
-        bindingLayout.flexibleWidth = 0.8f;
+        bindingLayout.preferredWidth = 140f;
+        bindingLayout.flexibleWidth = 1f;
+        bindingLayout.minWidth = 96f;
+        bindingText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-        var button = CreateButton(row.transform, "Cambiar", null);
-        button.GetComponent<LayoutElement>().preferredWidth = 120f;
-        button.GetComponent<LayoutElement>().flexibleWidth = 0f;
+        var button = CreateCompactButton(
+            cell.transform,
+            (gamepad ? "CambiarPad_" : "CambiarKey_") + label,
+            "Cambiar");
 
         var rebind = new RebindRow
         {
             Label = label,
             ActionName = actionName,
             CompositePart = compositePart,
+            Gamepad = gamepad,
             BindingLabel = bindingText,
             Button = button
         };
         button.onClick.AddListener(() => BeginRebind(rebind));
         _rebindRows.Add(rebind);
+    }
+
+    /// <summary>
+    /// Botón estrecho para celdas de la tabla de rebind.
+    /// </summary>
+    static Button CreateCompactButton(Transform parent, string name, string text)
+    {
+        var go = CreateUIObject(name, parent);
+        var layout = go.AddComponent<LayoutElement>();
+        layout.preferredHeight = 34f;
+        layout.preferredWidth = 110f;
+        layout.flexibleWidth = 0f;
+        var image = go.AddComponent<Image>();
+        image.color = ButtonColor;
+        var button = go.AddComponent<Button>();
+        var colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = ButtonHover;
+        colors.pressedColor = Accent;
+        colors.selectedColor = ButtonHover;
+        button.colors = colors;
+        go.AddComponent<UiSfxHook>();
+
+        var label = CreateLabel(go.transform, text, 15, FontStyle.Bold);
+        StretchFull(label.rectTransform);
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Ink;
+        label.raycastTarget = false;
+        return button;
+    }
+
+    static void ApplyActionColumnLayout(LayoutElement layout)
+    {
+        layout.preferredWidth = 168f;
+        layout.minWidth = 140f;
+        layout.flexibleWidth = 0.8f;
+    }
+
+    static void ApplyDeviceColumnLayout(LayoutElement layout)
+    {
+        layout.preferredWidth = 280f;
+        layout.minWidth = 220f;
+        layout.flexibleWidth = 1.15f;
     }
 
     /// <summary>
@@ -356,11 +521,13 @@ public sealed class PauseMenuView : MonoBehaviour
         _resolutionDropdown.ClearOptions();
         var options = new List<string>(_resolutions.Length);
         var selected = 0;
+        var targetWidth = GameSettings.HasSavedDisplay ? GameSettings.SavedWidth : Screen.width;
+        var targetHeight = GameSettings.HasSavedDisplay ? GameSettings.SavedHeight : Screen.height;
         for (var i = 0; i < _resolutions.Length; i++)
         {
             var res = _resolutions[i];
             options.Add(res.x + " × " + res.y);
-            if (res.x == Screen.width && res.y == Screen.height)
+            if (res.x == targetWidth && res.y == targetHeight)
                 selected = i;
         }
 
@@ -373,10 +540,35 @@ public sealed class PauseMenuView : MonoBehaviour
         _resolutionDropdown.AddOptions(options);
         _resolutionDropdown.value = selected;
         _resolutionDropdown.RefreshShownValue();
-        _fullscreenToggle.isOn = Screen.fullScreen;
+        _fullscreenToggle.isOn = GameSettings.HasSavedDisplay ? GameSettings.SavedFullscreen : Screen.fullScreen;
         if (_hitboxDebugToggle != null)
             _hitboxDebugToggle.SetIsOnWithoutNotify(GameSettings.HitboxDebugEnabled);
         RefreshTimeScaleSlider();
+        RefreshDisplayStatus();
+    }
+
+    /// <summary>
+    /// Texto bajo el botón: resolución pedida vs lo que Unity está usando ahora.
+    /// </summary>
+    void RefreshDisplayStatus()
+    {
+        if (_displayStatusLabel == null)
+            return;
+
+        if (!GameSettings.HasSavedDisplay)
+        {
+            _displayStatusLabel.text = Application.isEditor
+                ? "En Play el Game view debe mostrar el tamaño elegido."
+                : string.Empty;
+            return;
+        }
+
+        var wanted = GameSettings.SavedWidth + " × " + GameSettings.SavedHeight;
+        var current = Screen.width + " × " + Screen.height;
+        if (Screen.width == GameSettings.SavedWidth && Screen.height == GameSettings.SavedHeight)
+            _displayStatusLabel.text = "Activa: " + wanted;
+        else
+            _displayStatusLabel.text = "Pedida " + wanted + " · ahora " + current;
     }
 
     /// <summary>
@@ -496,7 +688,7 @@ public sealed class PauseMenuView : MonoBehaviour
     /// <summary>
     /// Aplica y guarda la resolución y el modo de pantalla elegidos.
     /// </summary>
-    void ApplyDisplay()
+    async void ApplyDisplay()
     {
         if (_resolutions == null || _resolutions.Length == 0)
             return;
@@ -504,6 +696,63 @@ public sealed class PauseMenuView : MonoBehaviour
         var index = Mathf.Clamp(_resolutionDropdown.value, 0, _resolutions.Length - 1);
         var res = _resolutions[index];
         GameSettings.ApplyDisplay(res.x, res.y, _fullscreenToggle.isOn);
+        RefreshDisplayStatus();
+        await Awaitable.NextFrameAsync();
+        if (this == null)
+            return;
+        RefreshDisplayStatus();
+    }
+
+    void RefreshAudioSliders()
+    {
+        _ignoreAudioUi = true;
+        if (_masterVolumeSlider != null)
+            _masterVolumeSlider.SetValueWithoutNotify(GameSettings.MasterVolume);
+        if (_musicVolumeSlider != null)
+            _musicVolumeSlider.SetValueWithoutNotify(GameSettings.MusicVolume);
+        if (_sfxVolumeSlider != null)
+            _sfxVolumeSlider.SetValueWithoutNotify(GameSettings.SfxVolume);
+        RefreshAudioValueLabels();
+        _ignoreAudioUi = false;
+    }
+
+    void RefreshAudioValueLabels()
+    {
+        if (_masterVolumeLabel != null)
+            _masterVolumeLabel.text = FormatPercent(GameSettings.MasterVolume);
+        if (_musicVolumeLabel != null)
+            _musicVolumeLabel.text = FormatPercent(GameSettings.MusicVolume);
+        if (_sfxVolumeLabel != null)
+            _sfxVolumeLabel.text = FormatPercent(GameSettings.SfxVolume);
+    }
+
+    static string FormatPercent(float linear)
+    {
+        return Mathf.RoundToInt(Mathf.Clamp01(linear) * 100f) + "%";
+    }
+
+    void OnMasterVolumeChanged(float value)
+    {
+        if (_ignoreAudioUi)
+            return;
+        GameSettings.SetMasterVolume(value);
+        RefreshAudioValueLabels();
+    }
+
+    void OnMusicVolumeChanged(float value)
+    {
+        if (_ignoreAudioUi)
+            return;
+        GameSettings.SetMusicVolume(value);
+        RefreshAudioValueLabels();
+    }
+
+    void OnSfxVolumeChanged(float value)
+    {
+        if (_ignoreAudioUi)
+            return;
+        GameSettings.SetSfxVolume(value);
+        RefreshAudioValueLabels();
     }
 
     /// <summary>
@@ -885,7 +1134,11 @@ public sealed class PauseMenuView : MonoBehaviour
     void RefreshBindingLabels()
     {
         for (var i = 0; i < _rebindRows.Count; i++)
-            _rebindRows[i].BindingLabel.text = GetBindingLabel(_rebindRows[i]);
+        {
+            var row = _rebindRows[i];
+            if (row.BindingLabel != null)
+                row.BindingLabel.text = GetBindingLabel(row);
+        }
     }
 
     /// <summary>
@@ -910,26 +1163,37 @@ public sealed class PauseMenuView : MonoBehaviour
         if (action == null)
             return;
 
-        var bindingIndex = FindBindingIndex(action, row.CompositePart);
+        var bindingIndex = FindBindingIndex(action, row.CompositePart, row.Gamepad);
         if (bindingIndex < 0)
             return;
 
         CancelRebind();
         IsRebinding = true;
         _rebindOverlay.SetActive(true);
-        _rebindOverlayText.text = "Pulsa una tecla para «" + row.Label + "»\nEscape cancela";
+        _rebindOverlayText.text = row.Gamepad
+            ? "Pulsa un botón para «" + row.Label + "»\nEscape o Start cancela"
+            : "Pulsa una tecla para «" + row.Label + "»\nEscape cancela";
 
         action.Disable();
-        _rebindOperation = action
+        var op = action
             .PerformInteractiveRebinding(bindingIndex)
             .WithCancelingThrough("<Keyboard>/escape")
             .WithControlsExcluding("<Mouse>/position")
             .WithControlsExcluding("<Mouse>/delta")
             .WithControlsExcluding("<Pointer>/position")
             .WithControlsExcluding("<Pointer>/delta")
+            .WithControlsExcluding("<Gamepad>/leftStick")
+            .WithControlsExcluding("<Gamepad>/rightStick")
             .OnComplete(_ => FinishRebind(action, save: true))
-            .OnCancel(_ => FinishRebind(action, save: false))
-            .Start();
+            .OnCancel(_ => FinishRebind(action, save: false));
+        if (row.Gamepad)
+        {
+            op = op
+                .WithCancelingThrough("<Gamepad>/start")
+                .WithExpectedControlType("Button");
+        }
+
+        _rebindOperation = op.Start();
     }
 
     /// <summary>
@@ -976,7 +1240,7 @@ public sealed class PauseMenuView : MonoBehaviour
         if (action == null)
             return "—";
 
-        var index = FindBindingIndex(action, row.CompositePart);
+        var index = FindBindingIndex(action, row.CompositePart, row.Gamepad);
         if (index < 0)
             return "—";
 
@@ -1000,27 +1264,26 @@ public sealed class PauseMenuView : MonoBehaviour
     /// <summary>
     /// Índice del binding de teclado/ratón, o de una parte del compuesto Move.
     /// </summary>
-    static int FindBindingIndex(InputAction action, string compositePart)
+    static int FindBindingIndex(InputAction action, string compositePart, bool gamepad)
     {
         var bindings = action.bindings;
         for (var i = 0; i < bindings.Count; i++)
         {
             var binding = bindings[i];
+            if (!MatchesScheme(binding, gamepad))
+                continue;
             if (!string.IsNullOrEmpty(compositePart))
             {
                 if (!binding.isPartOfComposite)
                     continue;
                 if (!string.Equals(binding.name, compositePart, StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (IsKeyboardOrMouseBinding(binding))
-                    return i;
-                continue;
+                return i;
             }
 
             if (binding.isComposite || binding.isPartOfComposite)
                 continue;
-            if (IsKeyboardOrMouseBinding(binding))
-                return i;
+            return i;
         }
 
         return -1;
@@ -1029,8 +1292,25 @@ public sealed class PauseMenuView : MonoBehaviour
     /// <summary>
     /// True si el binding pertenece al grupo Keyboard&Mouse o a teclado/ratón por path.
     /// </summary>
+    static bool MatchesScheme(InputBinding binding, bool gamepad)
+    {
+        return gamepad ? IsGamepadBinding(binding) : IsKeyboardOrMouseBinding(binding);
+    }
+
+    static bool IsGamepadBinding(InputBinding binding)
+    {
+        var groups = binding.groups ?? string.Empty;
+        if (groups.IndexOf("Gamepad", StringComparison.OrdinalIgnoreCase) >= 0)
+            return true;
+        var path = binding.path ?? string.Empty;
+        return path.IndexOf("<Gamepad>", StringComparison.OrdinalIgnoreCase) >= 0
+            || path.IndexOf("Gamepad", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
     static bool IsKeyboardOrMouseBinding(InputBinding binding)
     {
+        if (IsGamepadBinding(binding))
+            return false;
         var groups = binding.groups ?? string.Empty;
         if (groups.IndexOf("Keyboard&Mouse", StringComparison.OrdinalIgnoreCase) >= 0)
             return true;
@@ -1123,6 +1403,7 @@ public sealed class PauseMenuView : MonoBehaviour
         button.colors = colors;
         if (onClick != null)
             button.onClick.AddListener(onClick);
+        go.AddComponent<UiSfxHook>();
 
         var label = CreateLabel(go.transform, text, 18, FontStyle.Bold);
         StretchFull(label.rectTransform);
@@ -1325,6 +1606,7 @@ public sealed class PauseMenuView : MonoBehaviour
         public string Label;
         public string ActionName;
         public string CompositePart;
+        public bool Gamepad;
         public Text BindingLabel;
         public Button Button;
     }

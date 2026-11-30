@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f83a5f6c46bae254986f68e53951d192, type: 3}
+  m_Name: SfxLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::SfxLibrary
+  mixer: {fileID: 24100000, guid: 669eaeede0fbf374db5c41d968829961, type: 2}
+  sfxGroup: {fileID: -8537809842317625974, guid: 669eaeede0fbf374db5c41d968829961, type: 2}
+  thunderGroup: {fileID: -5201833494125481240, guid: 669eaeede0fbf374db5c41d968829961, type: 2}
+  uiGroup: {fileID: -7805390591628982670, guid: 669eaeede0fbf374db5c41d968829961, type: 2}
+  musicGroup: {fileID: 6890507874252759410, guid: 669eaeede0fbf374db5c41d968829961, type: 2}
+  swordWhoosh: {fileID: 8300000, guid: 03815a11acc3c1443982c2d2c4b86d66, type: 3}
+  swordWall: {fileID: 8300000, guid: 10bd7eb8f643f4142ad32fc505a74e7e, type: 3}
+  swordFlesh: {fileID: 8300000, guid: a0e7751928f17e74cbd56a960c2ac18a, type: 3}
+  playerHurt: {fileID: 8300000, guid: 01d952185b1136b4d846a7d200deb36e, type: 3}
+  dodge: {fileID: 0}
+  healUse: {fileID: 0}
+  healPickup: {fileID: 0}
+  playerDeath: {fileID: 0}
+  thunderNear01: {fileID: 8300000, guid: 57936dffa00e03b49989e31d9dd5c6d3, type: 3}
+  thunderNear02: {fileID: 8300000, guid: 549112b0f83971845b24bc96e37b0921, type: 3}
+  thunderFar01: {fileID: 8300000, guid: 59d33712ea420504ca809e3f5159a5e2, type: 3}
+  thunderFar02: {fileID: 8300000, guid: 2b993697885e0b043be40147c05a0702, type: 3}
+  duendeDeath: {fileID: 0}
+  bossAggro: {fileID: 0}
+  bossWhoosh: {fileID: 0}
+  bossSlam: {fileID: 0}
+  uiHover: {fileID: 0}
+  uiClick: {fileID: 0}
+  lockOn: {fileID: 0}

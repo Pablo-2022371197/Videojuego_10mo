@@ -68,6 +68,7 @@ public sealed class PlayerDeath : MonoBehaviour
     void HandleDied()
     {
         IsDead = true;
+        CombatSfx.PlayPlayerDeath(transform.position);
 
         if (body != null)
         {

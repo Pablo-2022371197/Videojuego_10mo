@@ -389,6 +389,7 @@ public sealed class BossAttack : MonoBehaviour
 
         var clipStart = stateName == CloseAttack03StateName ? CloseAttack03AnimLeadNormalized : 0f;
         animator.CrossFadeInFixedTime(_currentStateName, CrossFadeDuration, 0, clipStart);
+        CombatSfx.PlayBossWhoosh(transform.position);
     }
 
     /// <summary>
@@ -475,6 +476,11 @@ public sealed class BossAttack : MonoBehaviour
         if (norm >= startNorm)
         {
             motor.SetRootPosition(_arcLand);
+            if (!_slamShakePlayed)
+            {
+                _slamShakePlayed = true;
+                CombatSfx.PlayBossSlam(transform.position);
+            }
             return;
         }
 
@@ -596,6 +602,7 @@ public sealed class BossAttack : MonoBehaviour
             return;
 
         _slamShakePlayed = true;
+        CombatSfx.PlayBossSlam(transform.position);
         if (_shakeCamera == null)
             _shakeCamera = FindFirstObjectByType<ThirdPersonFollowCamera>();
         var cam = _shakeCamera;

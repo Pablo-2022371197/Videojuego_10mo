@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Barras del pack Fantasy HUD: el marco se queda, un velo tapa lo vacío y un chip blancuzco marca el rastro.
+/// Barras del pack Fantasy HUD: el marco se queda y un velo tapa lo vacío,
+/// solapando un poco el oro para que se lea el recorte de vida.
 /// </summary>
 public static class FantasyHudBars
 {
@@ -15,10 +16,10 @@ public static class FantasyHudBars
     const float ArtW = 480f / 512f;
     const float ArtH = 112f / 512f;
 
-    const float LiquidLeft = 0.084f;
-    const float LiquidRight = 0.918f;
-    const float LiquidBottom = 0.255f;
-    const float LiquidTop = 0.630f;
+    const float LiquidLeft = 0.078f;
+    const float LiquidRight = 0.922f;
+    const float LiquidBottom = 0.238f;
+    const float LiquidTop = 0.662f;
 
     static readonly Color EmptyColor = new Color(0.05f, 0.018f, 0.012f, 1f);
 
@@ -43,18 +44,17 @@ public static class FantasyHudBars
     }
 
     /// <summary>
-    /// Marco dorado encima del velo. El centro es transparente y deja ver el líquido.
+    /// Marco dorado. El velo se dibuja encima para tapar también un poco de oro.
     /// </summary>
     public static RawImage CreateFrame(Transform parent)
     {
         var image = CreateArt(parent, FramePath);
         image.gameObject.name = "Frame";
-        image.rectTransform.SetAsLastSibling();
         return image;
     }
 
     /// <summary>
-    /// Velo oscuro sobre el líquido. El ancho que queda a la izquierda es la vida o las curas.
+    /// Velo oscuro sobre el líquido y un poco del oro. El ancho a la izquierda es la vida o las curas.
     /// </summary>
     public static RectTransform CreateDrain(Transform parent)
     {
