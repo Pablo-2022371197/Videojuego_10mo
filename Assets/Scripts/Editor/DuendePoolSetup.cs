@@ -15,7 +15,10 @@ public static class DuendePoolSetup
     const string ConfigPath = "Assets/Data/DuendeCombatConfig.asset";
     const string VolcanPath = "Assets/Scenes/Volcan.unity";
     const string PoolName = "DuendePool";
-    static readonly string[] PathNames = { "DuendePath_1", "DuendePath_2", "DuendePath_3" };
+    static readonly string[] PathNames =
+    {
+        "DuendePath_1", "DuendePath_2", "DuendePath_3", "DuendePath_4", "DuendePath_5"
+    };
 
     [MenuItem("Tools/Enemies/Setup Duende Pool In Volcan")]
     public static void SetupFromMenu() => Setup();
@@ -36,7 +39,7 @@ public static class DuendePoolSetup
         WirePrefab(config);
         WireVolcanScene();
         AssetDatabase.SaveAssets();
-        Debug.Log("DuendePoolSetup: prefab 80 HP, pool de 3 en Volcán, daño 15, materiales URP.");
+        Debug.Log("DuendePoolSetup: prefab cableado, pool de 5 en Volcán, materiales URP.");
     }
 
     /// <summary>
@@ -237,7 +240,9 @@ public static class DuendePoolSetup
         pointsProp.arraySize = spawnRefs.Length;
         for (var i = 0; i < spawnRefs.Length; i++)
             pointsProp.GetArrayElementAtIndex(i).objectReferenceValue = spawnRefs[i];
-        poolSo.FindProperty("spawnHealth").intValue = 80;
+        var prefabHealth = prefab != null ? prefab.GetComponent<Health>() : null;
+        if (prefabHealth != null)
+            poolSo.FindProperty("spawnHealth").intValue = prefabHealth.MaxHealth;
         poolSo.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);

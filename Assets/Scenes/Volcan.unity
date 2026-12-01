@@ -305805,6 +305805,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7369409121582617636, guid: 69ac40e7892e4b999a830c17ba724ec1, type: 3}
   m_PrefabInstance: {fileID: 1192286819}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1192428557
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1192428558}
+  m_Layer: 0
+  m_Name: DuendePath_5
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1192428558
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192428557}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -458.00366, y: 106.44493, z: -376.0071}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1653797095}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1192478908
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -423365,7 +423396,9 @@ MonoBehaviour:
   - {fileID: 838846810}
   - {fileID: 1559952332}
   - {fileID: 1808468983}
-  spawnHealth: 80
+  - {fileID: 2004590310}
+  - {fileID: 1192428558}
+  spawnHealth: 40
 --- !u!4 &1653797095
 Transform:
   m_ObjectHideFlags: 0
@@ -423382,6 +423415,8 @@ Transform:
   - {fileID: 838846810}
   - {fileID: 1559952332}
   - {fileID: 1808468983}
+  - {fileID: 2004590310}
+  - {fileID: 1192428558}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1653941092
@@ -518206,6 +518241,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5208351473906839867, guid: 48a4051308c6414a887aab02deb84bd9, type: 3}
   m_PrefabInstance: {fileID: 2003987508}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2004590309
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2004590310}
+  m_Layer: 0
+  m_Name: DuendePath_4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2004590310
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004590309}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -448.0601, y: 106.33794, z: -373.79153}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1653797095}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2005192337
 PrefabInstance:
   m_ObjectHideFlags: 0

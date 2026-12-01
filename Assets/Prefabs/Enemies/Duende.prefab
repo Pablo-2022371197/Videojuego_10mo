@@ -3045,7 +3045,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e3f4a5b6c7d8499012aabbccddeeff09, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
-  maxHealth: 80
+  maxHealth: 40
   destroyOnDeath: 0
 --- !u!195 &731637004743260636
 NavMeshAgent:
@@ -3081,7 +3081,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d60f455269917f347b55f4d8d656654c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DuendeMotor
-  detectRange: 12
+  detectRange: 16
+  leashRange: 16
   stopDistance: 2
   holdStill: 0
   animator: {fileID: 0}

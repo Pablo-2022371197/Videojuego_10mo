@@ -23,11 +23,15 @@ public sealed class DuendeAttack : MonoBehaviour
     PlayerMotor _player;
     int _swingId;
     float _cooldownUntil;
+    float _inRangeSince = -1f;
     bool _attacking;
     bool _hitboxWasActive;
 
     /// <summary>True mientras el clip Attack está en curso.</summary>
     public bool IsAttacking => _attacking;
+
+    /// <summary>True mientras espera el windup en rango, antes de golpear.</summary>
+    public bool IsWindingUp => !_attacking && _inRangeSince >= 0f;
 
     /// <summary>
     /// Crea hitboxes en las botellas y deja el daño del config.
@@ -71,7 +75,7 @@ public sealed class DuendeAttack : MonoBehaviour
     }
 
     /// <summary>
-    /// Si el jugador está a rango y no hay cooldown, CrossFadea Attack.
+    /// Si el jugador está a rango y no hay cooldown, espera el windup y CrossFadea Attack.
     /// </summary>
     void Update()
     {
@@ -102,10 +106,29 @@ public sealed class DuendeAttack : MonoBehaviour
         }
 
         if (motor != null && (motor.HoldStill || motor.IsStunned))
+        {
+            _inRangeSince = -1f;
             return;
+        }
+
         if (Time.time < _cooldownUntil)
+        {
+            _inRangeSince = -1f;
             return;
+        }
+
         if (!CanStartAttack())
+        {
+            _inRangeSince = -1f;
+            return;
+        }
+
+        FacePlayer();
+        if (_inRangeSince < 0f)
+            _inRangeSince = Time.time;
+
+        var windup = combatConfig != null ? combatConfig.WindupSeconds : 1f;
+        if (Time.time - _inRangeSince < windup)
             return;
 
         BeginAttack();
@@ -118,6 +141,7 @@ public sealed class DuendeAttack : MonoBehaviour
     {
         CancelAttack();
         _cooldownUntil = 0f;
+        _inRangeSince = -1f;
         _player = null;
     }
 
@@ -137,6 +161,7 @@ public sealed class DuendeAttack : MonoBehaviour
 
     void BeginAttack()
     {
+        _inRangeSince = -1f;
         _attacking = true;
         _hitboxWasActive = false;
         _swingId++;
@@ -182,6 +207,7 @@ public sealed class DuendeAttack : MonoBehaviour
     public void CancelAttack()
     {
         _attacking = false;
+        _inRangeSince = -1f;
         SetAllHitboxes(false);
         _hitboxWasActive = false;
     }

@@ -6,15 +6,15 @@ using UnityEngine.Pool;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Pool de duendes del camino: 3 instancias precalentadas, sin Destroy al morir.
+/// Pool de duendes del camino: 5 instancias precalentadas, sin Destroy al morir.
 /// Si Volcán aún tiene DuendePath_* colocados, los convierte en spawn al cargar.
 /// </summary>
 [DefaultExecutionOrder(-200)]
 [DisallowMultipleComponent]
 public sealed class DuendePool : MonoBehaviour
 {
-    public const int PrewarmCount = 3;
-    const int MaxPool = 4;
+    public const int PrewarmCount = 5;
+    const int MaxPool = 8;
     const string VolcanSceneName = "Volcan";
 
     static DuendePool _instance;
@@ -160,7 +160,7 @@ public sealed class DuendePool : MonoBehaviour
     }
 
     /// <summary>
-    /// Saca un duende en la pose dada. Crea uno extra si el pool está vacío (tope 4).
+    /// Saca un duende en la pose dada. Crea uno extra si el pool está vacío (tope 8).
     /// </summary>
     public DuendeMotor Get(Vector3 position, Quaternion rotation, int health, bool holdStill)
     {

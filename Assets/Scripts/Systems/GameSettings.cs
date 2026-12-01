@@ -74,8 +74,8 @@ public static class GameSettings
     const string GraphicsExtraShadowsKey = "settings.graphics.additionalLightShadows";
     const string GraphicsSsaoKey = "settings.graphics.ssao";
     const string GraphicsBudgetKey = "settings.graphics.frameBudget";
-    const int GraphicsBudgetVersion = 1;
-    const float NormalRenderScale = 0.85f;
+    const int GraphicsBudgetVersion = 2;
+    const float NormalRenderScale = 1f;
     const string MasterVolumeKey = "settings.audio.master";
     const string MusicVolumeKey = "settings.audio.music";
     const string SfxVolumeKey = "settings.audio.sfx";
@@ -428,21 +428,32 @@ public static class GameSettings
 
     /// <summary>
     /// La primera vez pasa el preset guardado al presupuesto de 60 fps.
-    /// Baja se queda como está.
+    /// Baja se queda como está. v2: Normal pasa a escala 100 %.
     /// </summary>
     static void MigrateFrameBudget()
     {
-        if (PlayerPrefs.GetInt(GraphicsBudgetKey, 0) >= GraphicsBudgetVersion)
+        var version = PlayerPrefs.GetInt(GraphicsBudgetKey, 0);
+        if (version >= GraphicsBudgetVersion)
             return;
 
-        var preset = PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
-        if (preset != (int)GraphicsQualityPreset.Low)
+        if (version < 1)
         {
-            PlayerPrefs.SetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+            var preset = PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+            if (preset != (int)GraphicsQualityPreset.Low)
+            {
+                PlayerPrefs.SetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+                PlayerPrefs.SetFloat(GraphicsRenderScaleKey, NormalRenderScale);
+                PlayerPrefs.SetInt(GraphicsCascadeKey, 2);
+                PlayerPrefs.SetInt(GraphicsSsaoKey, 0);
+                PlayerPrefs.SetInt(GraphicsAntiAliasingKey, 1);
+            }
+        }
+
+        if (version < 2
+            && PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal)
+                == (int)GraphicsQualityPreset.Normal)
+        {
             PlayerPrefs.SetFloat(GraphicsRenderScaleKey, NormalRenderScale);
-            PlayerPrefs.SetInt(GraphicsCascadeKey, 2);
-            PlayerPrefs.SetInt(GraphicsSsaoKey, 0);
-            PlayerPrefs.SetInt(GraphicsAntiAliasingKey, 1);
         }
 
         PlayerPrefs.SetInt(GraphicsBudgetKey, GraphicsBudgetVersion);

@@ -22,7 +22,7 @@ public sealed class DuendeMotor : MonoBehaviour
     const float HomeArrive = 0.45f;
 
     [SerializeField] float detectRange = 6f;
-    [SerializeField] float leashRange = 8f;
+    [SerializeField] float leashRange = 16f;
     [SerializeField] float stopDistance = 2f;
     [SerializeField] bool holdStill;
     [SerializeField] Animator animator;
@@ -114,9 +114,11 @@ public sealed class DuendeMotor : MonoBehaviour
             return;
         if (_agent == null)
             return;
-        if (IsStunned || _attackHold || (_attack != null && _attack.IsAttacking))
+        if (IsStunned || _attackHold || (_attack != null && (_attack.IsAttacking || _attack.IsWindingUp)))
         {
             StopAgent();
+            if (_attack != null && _attack.IsWindingUp)
+                PlayLocomotion(IdleStateName);
             return;
         }
 
