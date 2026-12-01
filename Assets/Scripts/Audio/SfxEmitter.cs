@@ -44,7 +44,7 @@ public sealed class SfxEmitter : MonoBehaviour
         _owner = owner;
     }
 
-    public void Play(AudioClip clip, AudioMixerGroup group, Vector3 position, float spatialBlend, float pitchJitter, float volume, float basePitch = 1f, float bass = 0f, float reverb = 0f)
+    public void Play(AudioClip clip, AudioMixerGroup group, Vector3 position, float spatialBlend, float pitchJitter, float volume, float basePitch = 1f, float bass = 0f, float reverb = 0f, bool cavern = false)
     {
         Live = true;
         PlayId++;
@@ -60,7 +60,10 @@ public sealed class SfxEmitter : MonoBehaviour
         Source.volume = volume;
         Source.pitch = basePitch + Random.Range(-pitchJitter, pitchJitter);
         ApplyBass(bass);
-        ApplyReverb(reverb);
+        if (cavern)
+            ApplyOpenAirReverb(reverb);
+        else
+            ApplyReverb(reverb);
         BeginPlay(clip);
     }
 

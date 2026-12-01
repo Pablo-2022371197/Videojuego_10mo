@@ -11,6 +11,7 @@ public sealed class DuendeAttack : MonoBehaviour
     public const string AttackStateName = "Attack";
     const float CrossFadeDuration = 0.12f;
     static readonly string[] BottleBoneNames = { "Bottle_L_1", "Bottle_R_1" };
+    const float FistHitboxRadius = 0.11f;
 
     [SerializeField] DuendeCombatConfig combatConfig;
     [SerializeField] Animator animator;
@@ -46,7 +47,7 @@ public sealed class DuendeAttack : MonoBehaviour
             animator.applyRootMotion = false;
 
         var damage = combatConfig != null ? combatConfig.Damage : 15;
-        var created = SwordHitbox.EnsureOnNamedBones(transform, transform, damage, BottleBoneNames, 0.42f);
+        var created = SwordHitbox.EnsureSphereOnNamedBones(transform, transform, damage, BottleBoneNames, FistHitboxRadius);
         for (var i = 0; i < created.Length; i++)
         {
             if (created[i] != null)

@@ -64,6 +64,8 @@ public sealed class SwordHitbox : MonoBehaviour
     {
         Collider next = GetComponent<BoxCollider>();
         if (next == null)
+            next = GetComponent<SphereCollider>();
+        if (next == null)
             next = GetComponent<CapsuleCollider>();
         if (next == null)
             next = GetComponent<Collider>();
@@ -344,6 +346,57 @@ public sealed class SwordHitbox : MonoBehaviour
     }
 
     /// <summary>
+    /// Esfera en el puño/hueso: no alarga la cápsula a lo largo del arma.
+    /// </summary>
+    public static SwordHitbox[] EnsureSphereOnNamedBones(
+        Transform root,
+        Transform ownerRoot,
+        int damage,
+        string[] boneNames,
+        float radius)
+    {
+        var bones = FindBonesByNames(root, boneNames);
+        if (bones.Length == 0)
+            Debug.LogWarning("SwordHitbox: no se encontraron huesos de puño en " + root.name);
+
+        var results = new SwordHitbox[bones.Length];
+        for (var i = 0; i < bones.Length; i++)
+            results[i] = EnsureSphereOnBone(bones[i], ownerRoot, damage, playerOnly: true, radius);
+        return results;
+    }
+
+    /// <summary>
+    /// Esfera trigger en el hueso, centrada en el puño.
+    /// </summary>
+    public static SwordHitbox EnsureSphereOnBone(
+        Transform bone,
+        Transform ownerRoot,
+        int damage,
+        bool playerOnly,
+        float radius)
+    {
+        if (bone == null)
+            return null;
+
+        var existing = bone.GetComponentInChildren<SwordHitbox>(true);
+        if (existing != null)
+        {
+            existing.Configure(ownerRoot, damage, playerOnly);
+            FitSphere(existing.transform, radius);
+            existing.BindCollider();
+            return existing;
+        }
+
+        var hitboxGo = new GameObject("FistHitbox");
+        hitboxGo.transform.SetParent(bone, false);
+        FitSphere(hitboxGo.transform, radius);
+        EnsureHitboxRigidbody(hitboxGo);
+        var hitbox = hitboxGo.AddComponent<SwordHitbox>();
+        hitbox.Configure(ownerRoot, damage, playerOnly);
+        return hitbox;
+    }
+
+    /// <summary>
     /// Crea o reutiliza una hitbox por cada nombre de hueso (igualdad exacta o Contains).
     /// </summary>
     public static SwordHitbox[] EnsureOnNamedBones(
@@ -451,6 +504,31 @@ public sealed class SwordHitbox : MonoBehaviour
         }
 
         return list.ToArray();
+    }
+
+    /// <summary>
+    /// Esfera en el origen del hueso. Quita cápsula/caja largas si ya existían.
+    /// </summary>
+    static void FitSphere(Transform hitboxTransform, float radius)
+    {
+        hitboxTransform.localPosition = Vector3.zero;
+        hitboxTransform.localRotation = Quaternion.identity;
+        hitboxTransform.localScale = Vector3.one;
+
+        var capsule = hitboxTransform.GetComponent<CapsuleCollider>();
+        if (capsule != null)
+            Object.DestroyImmediate(capsule);
+        var box = hitboxTransform.GetComponent<BoxCollider>();
+        if (box != null)
+            Object.DestroyImmediate(box);
+
+        var sphere = hitboxTransform.GetComponent<SphereCollider>();
+        if (sphere == null)
+            sphere = hitboxTransform.gameObject.AddComponent<SphereCollider>();
+
+        sphere.isTrigger = true;
+        sphere.center = Vector3.zero;
+        sphere.radius = Mathf.Max(0.04f, radius);
     }
 
     /// <summary>

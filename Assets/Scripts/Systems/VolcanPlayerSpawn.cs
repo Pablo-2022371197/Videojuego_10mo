@@ -58,32 +58,20 @@ public static class VolcanPlayerSpawn
             health.SetCurrent(health.MaxHealth - 20);
     }
 
-    /// <summary>Esfera de cura entre el spawn y DuendePath_1.</summary>
+    /// <summary>Si Volcán ya tiene HealGlow, no crea otra. Si falta, la instancia.</summary>
     public static void EnsureHealBreadcrumb()
     {
+        if (Object.FindFirstObjectByType<HealPickup>(FindObjectsInactive.Include) != null)
+            return;
+
         var marker = FindPlayerMarker();
         if (marker == null)
             return;
 
         var from = marker.transform.position;
         var to = FirstGoblinMarker(from);
-        if (!TryBreadcrumbPoint(from, to, HealAlongPath, out var desired))
-            return;
+        var desired = Vector3.Lerp(from, to, HealAlongPath);
         desired = SnapToGround(desired) + Vector3.up * HealHover;
-
-        var existing = Object.FindFirstObjectByType<HealPickup>(FindObjectsInactive.Exclude);
-        if (existing != null)
-        {
-            var existingPos = existing.transform.position;
-            var horiz = Vector2.Distance(
-                new Vector2(existingPos.x, existingPos.z),
-                new Vector2(desired.x, desired.z));
-            if (horiz < 6f)
-                return;
-
-            Object.Destroy(existing.gameObject);
-        }
-
         var go = InstantiateHeal(desired);
         if (go != null)
             go.name = "HealGlow";
@@ -129,91 +117,6 @@ public static class VolcanPlayerSpawn
 
         var named = GameObject.Find("DuendePath_1");
         return named != null ? named.transform.position : fallback + Vector3.forward * 8f;
-    }
-
-    static bool TryBreadcrumbPoint(Vector3 from, Vector3 to, float t, out Vector3 point)
-    {
-        if (TryPointAlongWalkablePath(from, to, t, out point))
-            return true;
-
-        var dir = to - from;
-        dir.y = 0f;
-        if (dir.sqrMagnitude > 0.01f)
-        {
-            dir.Normalize();
-            for (var d = 6f; d <= 24f; d += 4f)
-            {
-                var along = from + dir * d;
-                along.y = from.y;
-                if (!NavMesh.SamplePosition(along, out var alongHit, 6f, NavMesh.AllAreas))
-                    continue;
-                if (Mathf.Abs(alongHit.position.y - from.y) > 3f)
-                    continue;
-                point = alongHit.position;
-                return true;
-            }
-        }
-
-        for (var sample = 0.12f; sample <= 0.55f; sample += 0.04f)
-        {
-            var probe = Vector3.Lerp(from, to, sample);
-            probe.y = from.y;
-            if (!NavMesh.SamplePosition(probe, out var hit, 5f, NavMesh.AllAreas))
-                continue;
-            if (Mathf.Abs(hit.position.y - from.y) > 4f)
-                continue;
-            var horiz = Vector2.Distance(
-                new Vector2(hit.position.x, hit.position.z),
-                new Vector2(from.x, from.z));
-            if (horiz < 3f)
-                continue;
-
-            point = hit.position;
-            return true;
-        }
-
-        point = Vector3.Lerp(from, to, t);
-        return true;
-    }
-
-    static bool TryPointAlongWalkablePath(Vector3 from, Vector3 to, float t, out Vector3 point)
-    {
-        point = default;
-        if (NavMesh.SamplePosition(from, out var fromHit, 8f, NavMesh.AllAreas))
-            from = fromHit.position;
-        if (NavMesh.SamplePosition(to, out var toHit, 8f, NavMesh.AllAreas))
-            to = toHit.position;
-
-        var path = new NavMeshPath();
-        if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) || path.corners.Length < 2)
-            return false;
-
-        var total = 0f;
-        for (var i = 1; i < path.corners.Length; i++)
-            total += Vector3.Distance(path.corners[i - 1], path.corners[i]);
-        if (total < 0.01f)
-        {
-            point = path.corners[0];
-            return true;
-        }
-
-        var want = total * Mathf.Clamp01(t);
-        var accumulated = 0f;
-        for (var i = 1; i < path.corners.Length; i++)
-        {
-            var segment = Vector3.Distance(path.corners[i - 1], path.corners[i]);
-            if (accumulated + segment >= want)
-            {
-                var u = segment > 0.01f ? (want - accumulated) / segment : 0f;
-                point = Vector3.Lerp(path.corners[i - 1], path.corners[i], u);
-                return true;
-            }
-
-            accumulated += segment;
-        }
-
-        point = path.corners[path.corners.Length - 1];
-        return true;
     }
 
     static Vector3 SnapToGround(Vector3 desired)

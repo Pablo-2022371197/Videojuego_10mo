@@ -25,6 +25,8 @@ public sealed class CombatSfx : MonoBehaviour
     const float BossWhooshBass = 0.82f;
     const float CombatReverbFloor = 0.12f;
     const float ThunderFarReverbStart = 0.45f;
+    const float UiClickVolume = 0.4f;
+    const float BossVoiceReverb = 0.72f;
 
     static CombatSfx _instance;
 
@@ -110,7 +112,7 @@ public sealed class CombatSfx : MonoBehaviour
     public static void PlayUiClick()
     {
         var sfx = Ensure();
-        sfx.Play(sfx._library != null ? sfx._library.UiClick : null, sfx.UiGroup, Vector3.zero, 0f, 0f, 0.8f);
+        sfx.Play(sfx._library != null ? sfx._library.UiClick : null, sfx.UiGroup, Vector3.zero, 0f, 0f, UiClickVolume);
     }
 
     public static void PlayLockOn(Vector3 position)
@@ -189,7 +191,7 @@ public sealed class CombatSfx : MonoBehaviour
     public static void PlayBossAggro(Vector3 position)
     {
         var sfx = Ensure();
-        sfx.Play(sfx._library != null ? sfx._library.BossAggro : null, sfx.SfxGroup, position, 0.45f, CombatPitchJitter, 1f);
+        sfx.Play(sfx._library != null ? sfx._library.BossAggro : null, sfx.SfxGroup, position, 0.45f, CombatPitchJitter, 1f, 1f, 0f, BossVoiceReverb, cavern: true);
     }
 
     public static void PlayBossWhoosh(Vector3 position)
@@ -211,13 +213,13 @@ public sealed class CombatSfx : MonoBehaviour
     public static void PlayBossHurt(Vector3 position)
     {
         var sfx = Ensure();
-        sfx.Play(sfx._library != null ? sfx._library.BossHurt : null, sfx.SfxGroup, position, 0.5f, CombatPitchJitter, 1f);
+        sfx.Play(sfx._library != null ? sfx._library.BossHurt : null, sfx.SfxGroup, position, 0.5f, CombatPitchJitter, 1f, 1f, 0f, BossVoiceReverb, cavern: true);
     }
 
     public static void PlayBossDeath(Vector3 position)
     {
         var sfx = Ensure();
-        sfx.Play(sfx._library != null ? sfx._library.BossDeath : null, sfx.SfxGroup, position, 0.4f, CombatPitchJitter, 1f);
+        sfx.Play(sfx._library != null ? sfx._library.BossDeath : null, sfx.SfxGroup, position, 0.4f, CombatPitchJitter, 1f, 1f, 0f, BossVoiceReverb, cavern: true);
     }
 
     /// <summary>
@@ -275,13 +277,15 @@ public sealed class CombatSfx : MonoBehaviour
     AudioMixerGroup SfxGroup => _library != null ? _library.SfxGroup : null;
     AudioMixerGroup UiGroup => _library != null ? _library.UiGroup : null;
 
-    void Play(AudioClip clip, AudioMixerGroup group, Vector3 position, float spatialBlend, float pitchJitter, float volume, float basePitch = 1f, float bass = 0f)
+    void Play(AudioClip clip, AudioMixerGroup group, Vector3 position, float spatialBlend, float pitchJitter, float volume, float basePitch = 1f, float bass = 0f, float reverbOverride = -1f, bool cavern = false)
     {
         if (clip == null)
             return;
 
-        var reverb = group == UiGroup ? 0f : Mathf.Max(CombatReverbFloor, HurtMusic.LiveHurtIntensity);
+        var reverb = reverbOverride >= 0f
+            ? reverbOverride
+            : group == UiGroup ? 0f : Mathf.Max(CombatReverbFloor, HurtMusic.LiveHurtIntensity);
         var emitter = _pool.Get();
-        emitter.Play(clip, group, position, spatialBlend, pitchJitter, volume, basePitch, bass, reverb);
+        emitter.Play(clip, group, position, spatialBlend, pitchJitter, volume, basePitch, bass, reverb, cavern);
     }
 }
