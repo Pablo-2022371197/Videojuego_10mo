@@ -63,7 +63,6 @@ public sealed class CharacterFillLight : MonoBehaviour
             return;
 
         _light.type = LightType.Point;
-        _light.lightmapBakeType = LightmapBakeType.Realtime;
         _light.intensity = IntensityCandela;
         _light.range = RangeMeters;
         _light.color = Ivory;

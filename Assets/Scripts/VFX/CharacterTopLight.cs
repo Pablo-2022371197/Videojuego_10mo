@@ -70,7 +70,6 @@ public sealed class CharacterTopLight : MonoBehaviour
             return;
 
         _light.type = LightType.Directional;
-        _light.lightmapBakeType = LightmapBakeType.Realtime;
         _light.intensity = Intensity;
         _light.color = Orange;
         _light.shadows = LightShadows.None;

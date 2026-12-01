@@ -191,6 +191,50 @@ public sealed class DuendePool : MonoBehaviour
     }
 
     /// <summary>
+    /// Revancha: los que siguen vivos recuperan la vida; los muertos vuelven a su sitio.
+    /// </summary>
+    public void RestoreAfterRematch()
+    {
+        var motors = Object.FindObjectsByType<DuendeMotor>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (var i = 0; i < motors.Length; i++)
+        {
+            var motor = motors[i];
+            if (motor == null || motor == prefab)
+                continue;
+            if (motor.NeedsRespawn)
+                Release(motor);
+            else
+                motor.RefillHealth();
+        }
+
+        if (spawnPoints == null)
+            return;
+
+        var live = Object.FindObjectsByType<DuendeMotor>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (var i = 0; i < spawnPoints.Length; i++)
+        {
+            var point = spawnPoints[i];
+            if (point == null || HomeIsOccupied(live, point.position))
+                continue;
+            Get(point.position, point.rotation, spawnHealth, holdStill: false);
+        }
+    }
+
+    static bool HomeIsOccupied(DuendeMotor[] live, Vector3 point)
+    {
+        for (var i = 0; i < live.Length; i++)
+        {
+            var motor = live[i];
+            if (motor == null || !motor.HasHome || motor.NeedsRespawn)
+                continue;
+            if ((motor.HomePosition - point).sqrMagnitude < 0.25f)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Devuelve al pool de la escena si existe.
     /// </summary>
     public static void ReleaseOrDestroy(DuendeMotor motor)

@@ -31,7 +31,7 @@ public sealed class PauseMenuView : MonoBehaviour
     public static PauseMenuView Instance { get; private set; }
 
     const string TipQuality =
-        "Normal es el default del juego. Baja reduce escala, AA y SSAO para ganar FPS. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
+        "Normal apunta a 60 FPS: escala 85 %, FXAA y sin SSAO. Baja baja más la escala. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
     const string TipAdvanced =
         "Palancas sueltas. Cualquier cambio deja la calidad en Personalizado y se aplica al momento.";
     const string TipRenderScale =

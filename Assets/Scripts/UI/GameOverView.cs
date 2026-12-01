@@ -6,12 +6,11 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Pantalla al morir: jugar de nuevo carga el volcán desde el inicio, Menú vuelve al título.
+/// Pantalla al morir: jugar de nuevo reinicia la pelea en el mismo mapa. Menú vuelve al título.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class GameOverView : MonoBehaviour
 {
-    const string GameSceneName = "Volcan";
     const string MenuSceneName = "MainMenu";
     const float DeathBeatSeconds = 1.35f;
 
@@ -135,13 +134,42 @@ public sealed class GameOverView : MonoBehaviour
         _busy = true;
         IsOpen = false;
         Time.timeScale = 1f;
-        HurtMusic.StopIfPlaying();
         if (GamePause.Instance != null)
             GamePause.Instance.RestoreGameplayInput();
-        CombatTutorial.SkipNextVisit();
-        var screen = VolcanoLoadingScreen.Create();
-        DontDestroyOnLoad(screen.gameObject);
-        screen.Begin(GameSceneName);
+
+        var bosses = FindObjectsByType<BossAttack>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (var i = 0; i < bosses.Length; i++)
+        {
+            if (bosses[i] != null)
+                bosses[i].RecoverForRematch();
+        }
+
+        if (DuendePool.Instance != null)
+            DuendePool.Instance.RestoreAfterRematch();
+
+        var player = FindFirstObjectByType<PlayerDeath>();
+        var playerHealth = player != null ? player.GetComponent<Health>() : null;
+        var healths = FindObjectsByType<Health>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (var i = 0; i < healths.Length; i++)
+        {
+            var other = healths[i];
+            if (other == null || other == playerHealth || !other.IsAlive)
+                continue;
+            if (other.Current < other.MaxHealth)
+                other.SetCurrent(other.MaxHealth);
+        }
+
+        if (player != null)
+        {
+            player.ReviveAtSpawn();
+            var bar = FindFirstObjectByType<PlayerHealthBarView>();
+            if (bar != null)
+                bar.SnapDisplayed();
+        }
+
+        VolcanPlayerSpawn.EnsureHealBreadcrumb();
+        HurtMusic.ResumeAfterRematch();
+
         Destroy(gameObject);
     }
 

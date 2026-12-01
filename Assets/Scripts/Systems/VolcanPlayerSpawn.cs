@@ -25,14 +25,37 @@ public static class VolcanPlayerSpawn
     {
         if (scene.name != VolcanSceneName)
             return;
+        ApplyCombatFog();
         Apply();
         EnsureHealBreadcrumb();
+    }
+
+    /// <summary>
+    /// Niebla corta: el cráter se ve, los picos lejanos no entran al dibujarse.
+    /// </summary>
+    static void ApplyCombatFog()
+    {
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = new Color(0.22f, 0.16f, 0.14f);
+        RenderSettings.fogDensity = 0.0022f;
     }
 
     /// <summary>True si hay marcador de jugador (cubo o <see cref="SpawnPoint"/>).</summary>
     public static bool HasPlayerMarker()
     {
         return FindPlayerMarker() != null;
+    }
+
+    /// <summary>Lleva al ángel al cubo de inicio, sin tocarle la vida.</summary>
+    public static bool TryPlacePlayerAtMarker(GameObject player)
+    {
+        var marker = FindPlayerMarker();
+        if (marker == null || player == null)
+            return false;
+
+        Teleport(player, marker.position, marker.rotation);
+        return true;
     }
 
     /// <summary>Teleporta al ángel y oculta el cubo. Idempotente.</summary>

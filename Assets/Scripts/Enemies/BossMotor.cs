@@ -143,17 +143,33 @@ public sealed class BossMotor : MonoBehaviour
 
     /// <summary>
     /// Teleporta la raíz (cápsula + lock) en un arco de ataque.
-    /// El slam baja varios metros en un frame. Con detección continua, ese tramo
-    /// se barre contra el mesh del volcán y congela el juego al caer.
+    /// El slam baja varios metros en un frame. Si la cápsula barre ese tramo
+    /// contra el mesh del volcán, el juego se congela al caer.
     /// </summary>
     public void SetRootPosition(Vector3 worldPosition)
     {
-        if (_body != null && _body.collisionDetectionMode != CollisionDetectionMode.Discrete)
-            _body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+        if (_body == null)
+        {
+            transform.position = worldPosition;
+            return;
+        }
 
+        _body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+        var sweep = (worldPosition - _body.position).sqrMagnitude > 0.35f * 0.35f;
+        if (sweep)
+        {
+            _body.interpolation = RigidbodyInterpolation.None;
+            _body.detectCollisions = false;
+        }
+
+        _body.position = worldPosition;
         transform.position = worldPosition;
-        if (_body != null)
-            _body.position = worldPosition;
+
+        if (!sweep)
+            return;
+
+        _body.detectCollisions = true;
+        _body.interpolation = RigidbodyInterpolation.Interpolate;
     }
 
     /// <summary>

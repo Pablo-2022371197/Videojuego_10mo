@@ -751,6 +751,32 @@ public sealed class BossAttack : MonoBehaviour
     }
 
     /// <summary>
+    /// Revancha: vida al máximo, sin quedarse a media zancada en el aire.
+    /// </summary>
+    public void RecoverForRematch()
+    {
+        if (health != null)
+            health.SetCurrent(health.MaxHealth);
+
+        _attacking = false;
+        _farAttacking = false;
+        _currentMove = null;
+        _currentStateName = null;
+        _leanAngle = 0f;
+        _leanFadingOut = false;
+        _hitRecoil = 0f;
+        _slamShakePlayed = false;
+        _cooldownUntil = 0f;
+        ResetVisualPose();
+        SetAllHitboxes(false);
+        SetHitboxRadiusScale(1f);
+        if (motor != null)
+            motor.EndAttackHold();
+        if (animator != null)
+            animator.CrossFadeInFixedTime(IdleStateName, CrossFadeDuration, 0, 0f);
+    }
+
+    /// <summary>
     /// Apaga hitboxes al morir y suelta el motor.
     /// </summary>
     void HandleDied()

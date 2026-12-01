@@ -118,6 +118,13 @@ public sealed class PlayerAttack : MonoBehaviour
             return;
         }
 
+        var rising = GetComponent<PlayerDeath>();
+        if (rising != null && rising.IsRising)
+        {
+            SetSwordHitbox(false);
+            return;
+        }
+
         if (playerHitReact != null && playerHitReact.IsMovementLocked)
         {
             SetSwordHitbox(false);

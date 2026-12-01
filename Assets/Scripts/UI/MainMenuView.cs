@@ -16,7 +16,7 @@ public sealed class MainMenuView : MonoBehaviour
 {
     const string GameSceneName = "Volcan";
     const string SandboxSceneName = "SampleScene";
-    const string IdleStateName = "archangel_lobbyStand00";
+    const string IdleStateName = "archangel_stand";
 
     static readonly Color Parchment = new Color(0.78f, 0.7f, 0.58f, 1f);
     static readonly Color Gold = new Color(0.96f, 0.82f, 0.45f, 1f);
@@ -25,6 +25,9 @@ public sealed class MainMenuView : MonoBehaviour
     MainMenuButton _play;
     MainMenuButton _settings;
     GameObject _menuRoot;
+    Animator _portrait;
+    float _portraitTime;
+    int _portraitStill;
     InputAction _cancel;
     bool _settingsOpen;
     bool _busy;
@@ -34,8 +37,11 @@ public sealed class MainMenuView : MonoBehaviour
     /// </summary>
     void Awake()
     {
+        if (Time.timeScale < 0.01f)
+            Time.timeScale = 1f;
+
         var angel = FindAngel();
-        SilencePortrait(angel);
+        _portrait = SilencePortrait(angel);
         FrameCamera(angel);
         Stage(angel);
         Cursor.lockState = CursorLockMode.None;
@@ -49,7 +55,7 @@ public sealed class MainMenuView : MonoBehaviour
     void Start()
     {
         var angel = FindAngel();
-        SilencePortrait(angel);
+        _portrait = SilencePortrait(angel);
         FrameCamera(angel);
 
         var map = InputSystem.actions != null ? InputSystem.actions.FindActionMap("UI", false) : null;
@@ -70,6 +76,8 @@ public sealed class MainMenuView : MonoBehaviour
             EnterSandbox();
             return;
         }
+
+        KeepPortraitMoving();
 
         if (!_settingsOpen || _cancel == null || !_cancel.WasPressedThisFrame())
             return;
@@ -99,12 +107,51 @@ public sealed class MainMenuView : MonoBehaviour
     }
 
     /// <summary>
-    /// Quita movimiento, físicas y scripts de juego. Deja la pose de espera.
+    /// Si el idle se queda en el mismo frame, lo vuelve a arrancar.
     /// </summary>
-    static void SilencePortrait(GameObject angel)
+    void KeepPortraitMoving()
+    {
+        if (_portrait == null)
+            return;
+
+        if (!_portrait.enabled)
+            _portrait.enabled = true;
+        if (_portrait.speed < 0.01f)
+            _portrait.speed = 1f;
+        if (_portrait.layerCount > 0)
+            _portrait.SetLayerWeight(0, 1f);
+
+        if (_portrait.IsInTransition(0))
+        {
+            _portraitStill = 0;
+            return;
+        }
+
+        var time = _portrait.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        if (Mathf.Abs(time - _portraitTime) < 0.0001f)
+            _portraitStill++;
+        else
+            _portraitStill = 0;
+        _portraitTime = time;
+
+        if (_portraitStill < 20)
+            return;
+
+        _portrait.Play(IdleStateName, 0, 0f);
+        _portraitStill = 0;
+        _portraitTime = 0f;
+    }
+
+    /// <summary>
+    /// Quita movimiento, físicas y scripts de juego. Deja el idle en bucle.
+    /// </summary>
+    static Animator SilencePortrait(GameObject angel)
     {
         if (angel == null)
-            return;
+            return null;
+
+        if (!angel.activeSelf)
+            angel.SetActive(true);
 
         var behaviours = angel.GetComponentsInChildren<MonoBehaviour>(true);
         for (var i = 0; i < behaviours.Length; i++)
@@ -146,17 +193,18 @@ public sealed class MainMenuView : MonoBehaviour
         if (animator == null)
             animator = angel.GetComponentInChildren<Animator>(true);
         if (animator == null)
-            return;
+            return null;
 
         animator.enabled = true;
+        animator.speed = 1f;
         animator.applyRootMotion = false;
+        animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        if (animator.layerCount > 0)
+            animator.SetLayerWeight(0, 1f);
+        animator.Play(IdleStateName, 0, 0f);
         animator.Update(0f);
-        if (animator.HasState(0, Animator.StringToHash(IdleStateName)))
-            animator.Play(IdleStateName, 0, 0.2f);
-        else
-            animator.Play("archangel_stand", 0, 0f);
-        animator.Update(0f);
+        return animator;
     }
 
     /// <summary>
@@ -401,12 +449,9 @@ public sealed class MainMenuView : MonoBehaviour
             return;
 
         _busy = true;
-        IntroTrailer.PlayThen(() =>
-        {
-            var screen = VolcanoLoadingScreen.Create();
-            DontDestroyOnLoad(screen.gameObject);
-            screen.Begin(GameSceneName);
-        });
+        var screen = VolcanoLoadingScreen.Create();
+        DontDestroyOnLoad(screen.gameObject);
+        screen.BeginWithTrailer(GameSceneName);
     }
 
     /// <summary>
