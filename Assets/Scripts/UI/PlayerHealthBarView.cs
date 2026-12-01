@@ -224,6 +224,16 @@ public sealed class PlayerHealthBarView : MonoBehaviour
         RefreshCharges();
     }
 
+    /// <summary>Deja la barra en la vida actual, sin rastro a medio camino.</summary>
+    public void SnapDisplayed()
+    {
+        ResolveHealth();
+        EnsureTrailLayer();
+        if (trail == null || targetHealth == null)
+            return;
+        trail.ResetTo(Mathf.Clamp01(targetHealth.Normalized));
+    }
+
     static void StretchFull(RectTransform rect)
     {
         rect.anchorMin = Vector2.zero;

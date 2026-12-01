@@ -16,12 +16,20 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
 
     float _yaw;
     float _pitch;
+    float _yawDebt;
+    float _pitchDebt;
+    const float MaxLookStep = 18f;
     float _shakeTime;
     float _shakeDuration;
     float _shakeAmplitude;
     float _shakeFrequency;
 
     Camera _camera;
+
+    /// <summary>
+    /// Mientras el trailer tapa la pantalla, la cámara gira sola para calentar la vista.
+    /// </summary>
+    public static bool HoldLook { get; set; }
 
     /// <summary>
     /// Cachea CameraInputReader si no está asignado.
@@ -34,7 +42,7 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     }
 
     /// <summary>
-    /// Busca al Arcángel si no hay target, inicializa yaw/pitch y bloquea el cursor.
+    /// Busca al Arcángel si no hay target, deja la cámara a su espalda y bloquea el cursor.
     /// </summary>
     void Start()
     {
@@ -43,7 +51,7 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
         if (playerLockOn == null && followTarget != null)
             playerLockOn = followTarget.GetComponentInParent<PlayerLockOn>();
 
-        InitializeAnglesFromTransform();
+        SnapBehindTarget();
         if (!GamePause.IsPaused)
             ApplyCursorLock(true);
     }
@@ -62,25 +70,37 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     /// </summary>
     void Update()
     {
-        if (GamePause.IsPaused || GameOverView.IsOpen)
+        if (HoldLook || GamePause.IsPaused || GameOverView.IsOpen)
+        {
+            _yawDebt = 0f;
+            _pitchDebt = 0f;
             return;
+        }
 
         ApplyCursorLock(true);
 
-        if (inputReader == null || IsLockOnActive())
-            return;
+        if (inputReader != null && !IsLockOnActive())
+        {
+            var look = inputReader.LookInput;
+            var sensitivity = config != null ? config.LookSensitivity : 0.15f;
+            _yawDebt = Mathf.Clamp(_yawDebt + look.x * sensitivity, -90f, 90f);
+            _pitchDebt = Mathf.Clamp(_pitchDebt - look.y * sensitivity, -60f, 60f);
+        }
+        else
+        {
+            _yawDebt = 0f;
+            _pitchDebt = 0f;
+        }
 
-        var look = inputReader.LookInput;
-        if (look.sqrMagnitude < 0.0001f)
-            return;
-
-        var sensitivity = config != null ? config.LookSensitivity : 0.15f;
-        _yaw += look.x * sensitivity;
-        _pitch -= look.y * sensitivity;
+        var yaw = Mathf.Clamp(_yawDebt, -MaxLookStep, MaxLookStep);
+        var pitch = Mathf.Clamp(_pitchDebt, -MaxLookStep, MaxLookStep);
+        _yawDebt -= yaw;
+        _pitchDebt -= pitch;
+        _yaw += yaw;
 
         var minPitch = config != null ? config.MinPitch : -35f;
         var maxPitch = config != null ? config.MaxPitch : 70f;
-        _pitch = Mathf.Clamp(_pitch, minPitch, maxPitch);
+        _pitch = Mathf.Clamp(_pitch + pitch, minPitch, maxPitch);
     }
 
     /// <summary>
@@ -91,7 +111,7 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
         if (followTarget == null)
             return;
 
-        if (IsLockOnActive())
+        if (!HoldLook && IsLockOnActive())
             UpdateLockOnAngles();
 
         var pivot = GetPivotWorldPosition();
@@ -101,6 +121,36 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
 
         transform.SetPositionAndRotation(pivot + offset, rotation);
         ApplyShakeOffset();
+    }
+
+    /// <summary>Deja la cámara detrás de la espalda del ángel, como en el combate.</summary>
+    public void SnapBehindTarget()
+    {
+        if (followTarget == null)
+            ResolveFollowTarget();
+        if (followTarget == null)
+            return;
+
+        _yaw = followTarget.eulerAngles.y;
+        var minPitch = config != null ? config.MinPitch : -35f;
+        var maxPitch = config != null ? config.MaxPitch : 70f;
+        _pitch = Mathf.Clamp(15f, minPitch, maxPitch);
+    }
+
+    /// <summary>Lee el ángulo actual para devolverlo después del calentado.</summary>
+    public void CaptureLook(out float yaw, out float pitch)
+    {
+        yaw = _yaw;
+        pitch = _pitch;
+    }
+
+    /// <summary>Coloca la órbita sin leer el mouse.</summary>
+    public void SetLook(float yaw, float pitch)
+    {
+        _yaw = yaw;
+        var minPitch = config != null ? config.MinPitch : -35f;
+        var maxPitch = config != null ? config.MaxPitch : 70f;
+        _pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
     }
 
     /// <summary>
@@ -245,30 +295,6 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
         transform.SetPositionAndRotation(savedPosition, savedRotation);
 
         return screen.z > 0f ? screen.y : -1f;
-    }
-
-    /// <summary>
-    /// Calcula yaw/pitch iniciales a partir de la posición actual de la cámara respecto al target.
-    /// </summary>
-    void InitializeAnglesFromTransform()
-    {
-        if (followTarget == null)
-            return;
-
-        var pivot = GetPivotWorldPosition();
-        var toCamera = transform.position - pivot;
-        if (toCamera.sqrMagnitude < 0.0001f)
-        {
-            _yaw = followTarget.eulerAngles.y;
-            _pitch = 15f;
-            return;
-        }
-
-        var flatYaw = Mathf.Atan2(toCamera.x, toCamera.z) * Mathf.Rad2Deg;
-        _yaw = flatYaw;
-
-        var horizontalDistance = new Vector2(toCamera.x, toCamera.z).magnitude;
-        _pitch = Mathf.Atan2(toCamera.y, horizontalDistance) * Mathf.Rad2Deg;
     }
 
     /// <summary>

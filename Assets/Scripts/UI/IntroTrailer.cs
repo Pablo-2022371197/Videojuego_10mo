@@ -6,29 +6,37 @@ using UnityEngine.UI;
 using UnityEngine.Video;
 
 /// <summary>
-/// Fade a negro y trailer a pantalla completa antes de cargar el volcán.
+/// Trailer a pantalla completa. Se prepara tapado y solo aparece cuando ya hay imagen.
 /// </summary>
 public sealed class IntroTrailer : MonoBehaviour
 {
-    const float FadeSeconds = 0.8f;
+    const float HoldSeconds = 0.8f;
 
+    Canvas _canvas;
     Image _black;
     RawImage _videoImage;
     Text _skip;
     VideoPlayer _player;
+    AudioSource _audio;
     RenderTexture _rt;
     Action _onFinished;
     bool _playing;
     bool _skipArmed;
+    bool _shown;
     bool _finished;
+    bool _prepareRequested;
+    float _hold;
 
-    public static void PlayThen(Action onFinished)
+    public bool Finished => _finished;
+
+    public static IntroTrailer Begin(Action onFinished)
     {
         var go = new GameObject("IntroTrailer");
         DontDestroyOnLoad(go);
         var intro = go.AddComponent<IntroTrailer>();
         intro._onFinished = onFinished;
         intro.StartCoroutine(intro.Run());
+        return intro;
     }
 
     public static void SkipIfPlaying()
@@ -40,7 +48,20 @@ public sealed class IntroTrailer : MonoBehaviour
 
     void Update()
     {
-        if (_skipArmed && SkipPressed())
+        if (!_skipArmed || _skip == null)
+            return;
+
+        if (!IsHoldingSkip())
+        {
+            _hold = 0f;
+            _skip.color = new Color(0.96f, 0.9f, 0.78f, 0.55f);
+            return;
+        }
+
+        _hold += Time.unscaledDeltaTime;
+        var u = Mathf.Clamp01(_hold / HoldSeconds);
+        _skip.color = Color.Lerp(new Color(0.96f, 0.9f, 0.78f, 0.55f), new Color(1f, 0.95f, 0.82f, 1f), u);
+        if (_hold >= HoldSeconds)
             RequestSkip();
     }
 
@@ -53,48 +74,76 @@ public sealed class IntroTrailer : MonoBehaviour
     System.Collections.IEnumerator Run()
     {
         BuildCanvas();
-        var t = 0f;
-        while (t < FadeSeconds)
-        {
-            t += Time.unscaledDeltaTime;
-            SetBlack(Mathf.Clamp01(t / FadeSeconds));
+        _canvas.enabled = false;
+        while (!_prepareRequested && !_finished)
             yield return null;
-        }
-
-        SetBlack(1f);
-        if (!TryStartVideo())
+        if (_finished)
+            yield break;
+        if (!TryPrepare())
         {
             Finish();
             yield break;
         }
 
-        _skipArmed = true;
-        if (_skip != null)
-            _skip.enabled = true;
-
-        var started = Time.unscaledTime;
-        while (_playing)
-        {
-            if (SkipPressed())
-            {
-                StopVideo();
-                break;
-            }
-
-            if (_player != null && !_player.isPrepared && Time.unscaledTime - started > 4f)
-            {
-                StopVideo();
-                break;
-            }
-
+        while (!_shown && !_finished)
             yield return null;
-        }
+
+        while (_playing && !_finished)
+            yield return null;
 
         yield return null;
         Finish();
     }
 
-    bool TryStartVideo()
+    /// <summary>
+    /// Reproduce tapado por la carga hasta que el primer tramo ya está decodificado.
+    /// </summary>
+    public System.Collections.IEnumerator PlayAndShow()
+    {
+        if (_finished || _player == null)
+            yield break;
+
+        var started = Time.unscaledTime;
+        while (!_player.isPrepared)
+        {
+            if (_finished || Time.unscaledTime - started > 8f)
+            {
+                Finish();
+                yield break;
+            }
+
+            yield return null;
+        }
+
+        if (_audio != null)
+            _audio.volume = 0f;
+
+        _playing = true;
+        _player.Play();
+
+        var preroll = 0f;
+        while (_playing)
+        {
+            preroll += Time.unscaledDeltaTime;
+            if (_player.frame >= 1 && preroll >= 0.3f)
+                break;
+            if (preroll >= 1.2f)
+                break;
+            yield return null;
+        }
+
+        if (!_playing || _finished)
+        {
+            Finish();
+            yield break;
+        }
+
+        if (_audio != null)
+            _audio.volume = 1f;
+        Show();
+    }
+
+    bool TryPrepare()
     {
         var path = Path.Combine(Application.dataPath, "Video", "TRAILER ANGEL.mp4");
         if (!File.Exists(path))
@@ -103,24 +152,62 @@ public sealed class IntroTrailer : MonoBehaviour
         _rt = new RenderTexture(1920, 1080, 0);
         _rt.Create();
         _videoImage.texture = _rt;
-        _videoImage.enabled = true;
-        _videoImage.transform.SetSiblingIndex(_black.transform.GetSiblingIndex() + 1);
+
+        _audio = gameObject.AddComponent<AudioSource>();
+        _audio.playOnAwake = false;
+        _audio.spatialBlend = 0f;
+        _audio.volume = 0f;
+        _audio.ignoreListenerVolume = true;
+        _audio.ignoreListenerPause = true;
 
         _player = gameObject.AddComponent<VideoPlayer>();
         _player.playOnAwake = false;
+        _player.waitForFirstFrame = true;
         _player.renderMode = VideoRenderMode.RenderTexture;
         _player.targetTexture = _rt;
         _player.source = VideoSource.Url;
         _player.url = new Uri(path).AbsoluteUri;
-        _player.audioOutputMode = VideoAudioOutputMode.Direct;
+        _player.audioOutputMode = VideoAudioOutputMode.AudioSource;
+        _player.controlledAudioTrackCount = 1;
+        _player.EnableAudioTrack(0, true);
+        _player.SetTargetAudioSource(0, _audio);
         _player.isLooping = false;
         _player.skipOnDrop = true;
         _player.loopPointReached += _ => _playing = false;
         _player.errorReceived += (_, __) => _playing = false;
-        _playing = true;
         _player.Prepare();
-        _player.Play();
         return true;
+    }
+
+    /// <summary>Empieza a decodificar el video. La carga del mapa ya terminó.</summary>
+    public void BeginPrepare()
+    {
+        _prepareRequested = true;
+    }
+
+    /// <summary>Pantalla negra, sin video, para que el volcán termine de asentarse.</summary>
+    public void ShowBlack()
+    {
+        if (_finished)
+            return;
+        if (_canvas != null)
+            _canvas.enabled = true;
+        if (_videoImage != null)
+            _videoImage.enabled = false;
+        SetBlack(1f);
+    }
+
+    void Show()
+    {
+        if (_canvas != null)
+            _canvas.enabled = true;
+        if (_videoImage != null)
+            _videoImage.enabled = true;
+        SetBlack(1f);
+        _shown = true;
+        _skipArmed = true;
+        if (_skip != null)
+            _skip.enabled = true;
     }
 
     void StopVideo()
@@ -130,21 +217,18 @@ public sealed class IntroTrailer : MonoBehaviour
             _player.Stop();
     }
 
-    bool SkipPressed()
+    bool IsHoldingSkip()
     {
-        if (!_skipArmed)
-            return false;
-
         var mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+        if (mouse != null && mouse.leftButton.isPressed)
             return true;
 
         var keyboard = Keyboard.current;
-        if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
+        if (keyboard != null && (keyboard.enterKey.isPressed || keyboard.spaceKey.isPressed))
             return true;
 
         var pad = Gamepad.current;
-        return pad != null && pad.buttonSouth.wasPressedThisFrame;
+        return pad != null && pad.buttonSouth.isPressed;
     }
 
     void Finish()
@@ -168,9 +252,9 @@ public sealed class IntroTrailer : MonoBehaviour
 
     void BuildCanvas()
     {
-        var canvas = gameObject.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 8500;
+        _canvas = gameObject.AddComponent<Canvas>();
+        _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        _canvas.sortingOrder = 8500;
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -192,7 +276,7 @@ public sealed class IntroTrailer : MonoBehaviour
         _skip.fontSize = 18;
         _skip.alignment = TextAnchor.LowerRight;
         _skip.color = new Color(0.96f, 0.9f, 0.78f, 0.55f);
-        _skip.text = "Clic / A para saltar";
+        _skip.text = "Mantén clic / A para saltar";
         _skip.raycastTarget = false;
         _skip.enabled = false;
         var skipRect = _skip.rectTransform;

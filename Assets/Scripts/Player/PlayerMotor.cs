@@ -100,6 +100,15 @@ public sealed class PlayerMotor : MonoBehaviour
             return;
         }
 
+        var rising = GetComponent<PlayerDeath>();
+        if (rising != null && rising.IsRising)
+        {
+            velocity.x = 0f;
+            velocity.z = 0f;
+            _rigidbody.linearVelocity = velocity;
+            return;
+        }
+
         if (playerDodge != null && playerDodge.IsActive)
             return;
 

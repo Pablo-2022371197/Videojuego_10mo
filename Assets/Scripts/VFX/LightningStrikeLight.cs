@@ -25,8 +25,8 @@ public sealed class LightningStrikeLight : MonoBehaviour
         if (_light == null)
             return;
 
-        _light.shadows = LightShadows.Hard;
-        _light.shadowStrength = 1f;
+        _light.shadows = LightShadows.None;
+        _light.shadowStrength = 0f;
         _peakIntensity = _light.intensity;
         _light.enabled = false;
         if (!_light.gameObject.activeSelf)
@@ -107,21 +107,5 @@ public sealed class LightningStrikeLight : MonoBehaviour
         var u = 1f - _fadeT / FadeOutSeconds;
         _light.intensity = _peakIntensity * u * u;
         _light.enabled = true;
-        _light.shadows = IsVisibleAhead(_light.transform.position) ? LightShadows.Hard : LightShadows.None;
-    }
-
-    static bool IsVisibleAhead(Vector3 worldPosition)
-    {
-        var camera = Camera.main;
-        if (camera == null)
-            return false;
-
-        var toLight = worldPosition - camera.transform.position;
-        var ahead = Vector3.Dot(toLight, camera.transform.forward);
-        if (ahead <= 0f || ahead > GameSettings.GraphicsLockedShadowDistance)
-            return false;
-
-        var viewport = camera.WorldToViewportPoint(worldPosition);
-        return viewport.x >= 0f && viewport.x <= 1f && viewport.y >= 0f && viewport.y <= 1f;
     }
 }

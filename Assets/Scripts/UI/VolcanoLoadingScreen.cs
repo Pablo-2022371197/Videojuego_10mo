@@ -11,6 +11,14 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
 
     Image _fill;
     Text _percent;
+    Text _tipTitle;
+    Text _tipBody;
+    LoadingTips _tips;
+    bool _silenceGameplay;
+    float _listenerVolume = -1f;
+
+    /// <summary>True desde Jugar hasta que el trailer y el calentado de la cámara terminan.</summary>
+    public static bool IsCovering { get; private set; }
 
     public static VolcanoLoadingScreen Create()
     {
@@ -110,47 +118,270 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
         var screen = canvasGo.AddComponent<VolcanoLoadingScreen>();
         screen._fill = fill;
         screen._percent = percent;
+        screen._tipTitle = title;
+        screen._tipBody = body;
+        screen._tips = tips;
         screen.SetProgress(0f);
         return screen;
     }
 
-    public void Begin(string sceneName)
+    void Start()
     {
-        StartCoroutine(LoadRoutine(sceneName));
+        StartCoroutine(RotateTips());
     }
 
-    System.Collections.IEnumerator LoadRoutine(string sceneName)
+    public void Begin(string sceneName)
+    {
+        ThirdPersonFollowCamera.HoldLook = false;
+        var trailer = FindFirstObjectByType<IntroTrailer>();
+        if (trailer != null)
+            Destroy(trailer.gameObject);
+        StartCoroutine(LoadAndDismiss(sceneName));
+    }
+
+    /// <summary>
+    /// Primero la barra. Luego cinco segundos en negro para que el volcán se asiente,
+    /// y después el trailer. La cámara queda detrás del ángel al soltar el control.
+    /// </summary>
+    public void BeginWithTrailer(string sceneName)
+    {
+        IsCovering = true;
+        ThirdPersonFollowCamera.HoldLook = true;
+        _silenceGameplay = true;
+        StartCoroutine(LoadThenTrailer(sceneName));
+    }
+
+    System.Collections.IEnumerator LoadAndDismiss(string sceneName)
+    {
+        yield return LoadUntilReady(sceneName);
+        Destroy(gameObject);
+    }
+
+    System.Collections.IEnumerator LoadThenTrailer(string sceneName)
+    {
+        var videoDone = false;
+        var warmDone = false;
+        var intro = IntroTrailer.Begin(() =>
+        {
+            videoDone = true;
+            var cover = GetComponent<Canvas>();
+            if (!warmDone && cover != null)
+                cover.enabled = true;
+        });
+
+        yield return LoadUntilReady(sceneName);
+
+        var pause = GamePause.EnsureInScene();
+        if (pause != null)
+            pause.UseMenuInput();
+
+        if (intro != null)
+        {
+            intro.BeginPrepare();
+            intro.ShowBlack();
+        }
+        var canvas = GetComponent<Canvas>();
+        if (canvas != null)
+            canvas.enabled = false;
+
+        StartCoroutine(WarmSpawnView(() => warmDone = true));
+
+        const float blackSeconds = 5f;
+        var black = 0f;
+        while (black < blackSeconds || !warmDone)
+        {
+            black += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (intro != null && !intro.Finished)
+            yield return intro.PlayAndShow();
+
+        if (canvas != null && !videoDone)
+            canvas.enabled = false;
+
+        while (!videoDone || !warmDone)
+        {
+            if (videoDone && !warmDone && canvas != null && !canvas.enabled)
+                canvas.enabled = true;
+            yield return null;
+        }
+
+        var gameplayCam = FindFirstObjectByType<ThirdPersonFollowCamera>();
+        if (gameplayCam != null)
+            gameplayCam.SnapBehindTarget();
+        var risen = FindFirstObjectByType<PlayerDeath>();
+        if (risen != null)
+            risen.PlayRiseFromKnees();
+        ThirdPersonFollowCamera.HoldLook = false;
+        if (GamePause.Instance != null)
+            GamePause.Instance.RestoreGameplayInput();
+        RestoreGameplayAudio();
+        IsCovering = false;
+        Destroy(gameObject);
+    }
+
+    System.Collections.IEnumerator LoadUntilReady(string sceneName)
     {
         Time.timeScale = 1f;
+        yield return ReleaseSameScene(sceneName);
+
         var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
         if (op == null)
         {
+            if (_silenceGameplay)
+                SilenceGameplayAudio();
             SceneManager.LoadScene(sceneName);
-            Destroy(gameObject);
             yield break;
         }
 
-        op.allowSceneActivation = true;
+        op.allowSceneActivation = false;
         var shown = 0f;
-        while (!op.isDone)
+        while (op.progress < 0.9f)
         {
-            var cap = Mathf.Clamp01(op.progress / 0.9f) * 0.9f;
-            shown = Mathf.MoveTowards(shown, Mathf.Max(shown, cap), 0.6f * Time.unscaledDeltaTime);
+            var cap = Mathf.Clamp01(op.progress / 0.9f) * 0.85f;
+            shown = Mathf.MoveTowards(shown, Mathf.Max(shown, cap), 0.45f * Time.unscaledDeltaTime);
             SetProgress(shown);
             yield return null;
         }
 
-        for (var i = 0; i < 5; i++)
+        while (shown < 0.85f)
+        {
+            shown = Mathf.MoveTowards(shown, 0.85f, 0.55f * Time.unscaledDeltaTime);
+            SetProgress(shown);
+            yield return null;
+        }
+
+        if (_silenceGameplay)
+            SilenceGameplayAudio();
+        op.allowSceneActivation = true;
+        while (!op.isDone)
+        {
+            shown = Mathf.MoveTowards(shown, 0.95f, 0.35f * Time.unscaledDeltaTime);
+            SetProgress(shown);
+            yield return null;
+        }
+
+        for (var i = 0; i < 8; i++)
             yield return new WaitForEndOfFrame();
 
         while (shown < 1f)
         {
-            shown = Mathf.MoveTowards(shown, 1f, 0.5f * Time.unscaledDeltaTime);
+            shown = Mathf.MoveTowards(shown, 1f, 0.8f * Time.unscaledDeltaTime);
             SetProgress(shown);
             yield return null;
         }
+    }
 
-        Destroy(gameObject);
+    /// <summary>
+    /// Si el volcán ya está abierto, lo suelta y libera la memoria de la tarjeta
+    /// antes de cargar otra copia. Sin esto, «Jugar de nuevo» revienta la GPU.
+    /// </summary>
+    System.Collections.IEnumerator ReleaseSameScene(string sceneName)
+    {
+        var current = SceneManager.GetActiveScene();
+        if (!current.IsValid() || current.name != sceneName)
+            yield break;
+
+        var cams = Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (var i = 0; i < cams.Length; i++)
+        {
+            if (cams[i] != null && cams[i].gameObject.scene == current)
+                cams[i].enabled = false;
+        }
+
+        var hold = SceneManager.CreateScene("ReloadHold");
+        SceneManager.SetActiveScene(hold);
+        yield return null;
+
+        var unload = SceneManager.UnloadSceneAsync(current);
+        if (unload != null)
+        {
+            while (!unload.isDone)
+                yield return null;
+        }
+
+        var flush = Resources.UnloadUnusedAssets();
+        if (flush != null)
+        {
+            while (!flush.isDone)
+                yield return null;
+        }
+    }
+
+    /// <summary>
+    /// Deja la cámara quieta detrás del ángel mientras el negro tapa la pantalla.
+    /// </summary>
+    System.Collections.IEnumerator WarmSpawnView(System.Action done)
+    {
+        ThirdPersonFollowCamera cam = null;
+        for (var i = 0; i < 45 && cam == null; i++)
+        {
+            cam = FindFirstObjectByType<ThirdPersonFollowCamera>();
+            yield return null;
+        }
+
+        if (cam != null)
+            cam.SnapBehindTarget();
+
+        done?.Invoke();
+    }
+
+    System.Collections.IEnumerator RotateTips()
+    {
+        var elapsed = 0f;
+        while (true)
+        {
+            var canvas = GetComponent<Canvas>();
+            if (canvas != null && canvas.enabled)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                if (elapsed >= 5f)
+                {
+                    elapsed = 0f;
+                    ShowNextTip();
+                }
+            }
+
+            yield return null;
+        }
+    }
+
+    void ShowNextTip()
+    {
+        if (_tips == null || !_tips.TryPick(out var entry))
+            return;
+        if (_tipTitle != null)
+            _tipTitle.text = entry.title;
+        if (_tipBody != null)
+            _tipBody.text = entry.body;
+    }
+
+    void SilenceGameplayAudio()
+    {
+        if (_listenerVolume >= 0f)
+            return;
+        _listenerVolume = AudioListener.volume;
+        AudioListener.volume = 0f;
+    }
+
+    void RestoreGameplayAudio()
+    {
+        if (_listenerVolume < 0f)
+            return;
+        AudioListener.volume = _listenerVolume;
+        _listenerVolume = -1f;
+    }
+
+    void OnDestroy()
+    {
+        RestoreGameplayAudio();
+        if (!IsCovering)
+            return;
+        IsCovering = false;
+        ThirdPersonFollowCamera.HoldLook = false;
+        if (GamePause.Instance != null)
+            GamePause.Instance.RestoreGameplayInput();
     }
 
     void SetProgress(float value)

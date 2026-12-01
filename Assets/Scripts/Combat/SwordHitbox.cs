@@ -26,6 +26,7 @@ public sealed class SwordHitbox : MonoBehaviour
     int _swingId;
     SwingHitToken _hitToken;
     bool _hasPlayedWallVfxThisSwing;
+    readonly HashSet<Collider> _wallChecked = new HashSet<Collider>();
     float _restRadius = -1f;
     Vector3 _restBoxSize;
     bool _hasRestBoxSize;
@@ -111,6 +112,7 @@ public sealed class SwordHitbox : MonoBehaviour
         _hitToken = sharedToken != null ? sharedToken : new SwingHitToken();
         _hitToken.HasHit = false;
         _hasPlayedWallVfxThisSwing = false;
+        _wallChecked.Clear();
     }
 
     /// <summary>
@@ -233,6 +235,15 @@ public sealed class SwordHitbox : MonoBehaviour
     void TryHitWall(Collider other)
     {
         if (_hasPlayedWallVfxThisSwing || other.isTrigger)
+            return;
+
+        if (other is TerrainCollider)
+            return;
+
+        if (other is MeshCollider mesh && !mesh.convex)
+            return;
+
+        if (!_wallChecked.Add(other))
             return;
 
         if (!TryResolveWallContact(other, out var point, out var normal))

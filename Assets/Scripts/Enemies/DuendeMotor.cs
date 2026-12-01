@@ -159,6 +159,18 @@ public sealed class DuendeMotor : MonoBehaviour
         PlayLocomotion(LocomotionFromAgent());
     }
 
+    public bool HasHome => _homeSet;
+    public Vector3 HomePosition => _homePosition;
+    public Quaternion HomeRotation => _homeRotation;
+    public bool NeedsRespawn => _dead || (_health != null && !_health.IsAlive);
+
+    /// <summary>Devuelve la vida al máximo sin moverlo.</summary>
+    public void RefillHealth()
+    {
+        if (_health != null && _health.IsAlive)
+            _health.SetCurrent(_health.MaxHealth);
+    }
+
     /// <summary>
     /// Coloca al duende en el mundo, vida y pose de spawn.
     /// </summary>

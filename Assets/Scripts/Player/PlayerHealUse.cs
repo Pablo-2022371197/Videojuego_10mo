@@ -89,6 +89,10 @@ public sealed class PlayerHealUse : MonoBehaviour
         if (health == null || !health.IsAlive)
             return;
 
+        var rising = GetComponent<PlayerDeath>();
+        if (rising != null && rising.IsRising)
+            return;
+
         if (health.Current >= health.MaxHealth)
             return;
 

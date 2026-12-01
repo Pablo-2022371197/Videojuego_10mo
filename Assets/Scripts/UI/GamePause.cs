@@ -150,7 +150,7 @@ public sealed class GamePause : MonoBehaviour
     /// </summary>
     void Update()
     {
-        if (InMainMenu() || GameOverView.IsOpen)
+        if (InMainMenu() || GameOverView.IsOpen || VolcanoLoadingScreen.IsCovering)
             return;
 
         if (_pauseAction != null && _pauseAction.WasPressedThisFrame())

@@ -73,6 +73,9 @@ public static class GameSettings
     const string GraphicsFarClipKey = "settings.graphics.farClip";
     const string GraphicsExtraShadowsKey = "settings.graphics.additionalLightShadows";
     const string GraphicsSsaoKey = "settings.graphics.ssao";
+    const string GraphicsBudgetKey = "settings.graphics.frameBudget";
+    const int GraphicsBudgetVersion = 1;
+    const float NormalRenderScale = 0.85f;
     const string MasterVolumeKey = "settings.audio.master";
     const string MusicVolumeKey = "settings.audio.music";
     const string SfxVolumeKey = "settings.audio.sfx";
@@ -110,10 +113,10 @@ public static class GameSettings
     public const float GraphicsNormalShadowDistance = GraphicsLockedShadowDistance;
 
     /// <summary>
-    /// Far clip fijo: cubre el mapa del volcán (~2.5 km, picos a ~2.2 km del spawn).
-    /// La oclusión horneada sigue sin dibujar lo que está tapado.
+    /// Far clip del combate. Lo lejano se pierde en niebla para que un giro
+    /// no meta los 2.5 km del volcán en un solo frame.
     /// </summary>
-    public const float GraphicsLockedFarClip = 3600f;
+    public const float GraphicsLockedFarClip = 750f;
 
     /// <summary>Alias histórico; el far clip ya no es un rango.</summary>
     public const float GraphicsMinFarClip = GraphicsLockedFarClip;
@@ -173,6 +176,8 @@ public static class GameSettings
             ApplyDisplay(SavedWidth, SavedHeight, SavedFullscreen);
 
         ApplyAudio();
+        ApplyFramePace();
+        MigrateFrameBudget();
         ApplyGraphics();
         if (!_sceneGraphicsHooked)
         {
@@ -412,6 +417,38 @@ public static class GameSettings
         PlayerPrefs.Save();
     }
 
+    /// <summary>Tope de 60 fps. Las texturas quedan residentes para que un giro no las recargue.</summary>
+    public static void ApplyFramePace()
+    {
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = 60;
+        QualitySettings.lodBias = 1f;
+        QualitySettings.streamingMipmapsActive = false;
+    }
+
+    /// <summary>
+    /// La primera vez pasa el preset guardado al presupuesto de 60 fps.
+    /// Baja se queda como está.
+    /// </summary>
+    static void MigrateFrameBudget()
+    {
+        if (PlayerPrefs.GetInt(GraphicsBudgetKey, 0) >= GraphicsBudgetVersion)
+            return;
+
+        var preset = PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+        if (preset != (int)GraphicsQualityPreset.Low)
+        {
+            PlayerPrefs.SetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+            PlayerPrefs.SetFloat(GraphicsRenderScaleKey, NormalRenderScale);
+            PlayerPrefs.SetInt(GraphicsCascadeKey, 2);
+            PlayerPrefs.SetInt(GraphicsSsaoKey, 0);
+            PlayerPrefs.SetInt(GraphicsAntiAliasingKey, 1);
+        }
+
+        PlayerPrefs.SetInt(GraphicsBudgetKey, GraphicsBudgetVersion);
+        PlayerPrefs.Save();
+    }
+
     /// <summary>
     /// Lee gráficos de PlayerPrefs, o Normal si aún no hay claves.
     /// </summary>
@@ -519,14 +556,14 @@ public static class GameSettings
         return new GraphicsSettingsState
         {
             Preset = GraphicsQualityPreset.Normal,
-            RenderScale = GraphicsMaxRenderScale,
+            RenderScale = NormalRenderScale,
             ShadowDistance = GraphicsLockedShadowDistance,
-            ShadowCascadeCount = 4,
+            ShadowCascadeCount = 2,
             SoftShadows = true,
-            AntiAliasing = 0,
+            AntiAliasing = 1,
             FarClip = GraphicsLockedFarClip,
             AdditionalLightShadows = true,
-            Ssao = true,
+            Ssao = false,
         };
     }
 

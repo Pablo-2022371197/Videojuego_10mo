@@ -497,18 +497,20 @@ public sealed class CombatTutorial : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        _glyph = MakePlate(screen.transform, "Glyph", font, Gold, new Vector2(28f, -18f));
+        _glyph = MakePlate(screen.transform, "Glyph", font, Gold, new Vector2(0f, -28f));
         _glyph.fontSize = 42;
-        _glyph.rectTransform.anchorMin = new Vector2(0f, 1f);
-        _glyph.rectTransform.anchorMax = new Vector2(0f, 1f);
-        _glyph.rectTransform.pivot = new Vector2(0f, 1f);
-        _glyph.rectTransform.sizeDelta = new Vector2(420f, 56f);
-        _caption = MakePlate(screen.transform, "Caption", font, Gold, new Vector2(28f, -68f));
+        _glyph.alignment = TextAnchor.MiddleCenter;
+        _glyph.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+        _glyph.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+        _glyph.rectTransform.pivot = new Vector2(0.5f, 1f);
+        _glyph.rectTransform.sizeDelta = new Vector2(720f, 56f);
+        _caption = MakePlate(screen.transform, "Caption", font, Gold, new Vector2(0f, -84f));
         _caption.fontSize = 22;
-        _caption.rectTransform.anchorMin = new Vector2(0f, 1f);
-        _caption.rectTransform.anchorMax = new Vector2(0f, 1f);
-        _caption.rectTransform.pivot = new Vector2(0f, 1f);
-        _caption.rectTransform.sizeDelta = new Vector2(420f, 36f);
+        _caption.alignment = TextAnchor.MiddleCenter;
+        _caption.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+        _caption.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+        _caption.rectTransform.pivot = new Vector2(0.5f, 1f);
+        _caption.rectTransform.sizeDelta = new Vector2(720f, 36f);
 
         var root = new GameObject("TutorialPrompt");
         root.transform.SetParent(transform, false);

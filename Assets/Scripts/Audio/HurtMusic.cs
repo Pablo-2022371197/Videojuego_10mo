@@ -191,6 +191,14 @@ public sealed class HurtMusic : MonoBehaviour
             _source.Stop();
     }
 
+    /// <summary>Vuelve a sonar el combate si el jefe ya está en chase.</summary>
+    public static void ResumeAfterRematch()
+    {
+        var music = Ensure();
+        music.BindPlayer();
+        music.SyncCombatToScene();
+    }
+
     /// <summary>Corta el loop de combate si sigue sonando (menú, replay, escena sin chase).</summary>
     public static void StopIfPlaying()
     {
