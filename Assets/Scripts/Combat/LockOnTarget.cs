@@ -11,4 +11,14 @@ public sealed class LockOnTarget : MonoBehaviour
 
     /// <summary>Punto en mundo donde se dibuja el círculo y hacia donde mira el jugador.</summary>
     public Vector3 AimWorldPoint => transform.position + Vector3.up * aimHeight;
+
+    /// <summary>Health en este objeto o en un padre (el duende la tiene en la raíz).</summary>
+    public Health OwnerHealth
+    {
+        get
+        {
+            var health = GetComponent<Health>();
+            return health != null ? health : GetComponentInParent<Health>();
+        }
+    }
 }

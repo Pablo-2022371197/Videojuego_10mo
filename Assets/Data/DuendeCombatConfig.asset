@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3787c2e0a31b4aa4aa734862c0aa1cf3, type: 3}
+  m_Name: DuendeCombatConfig
+  m_EditorClassIdentifier: Assembly-CSharp::DuendeCombatConfig
+  damage: 15
+  attackRange: 2.2
+  cooldownSeconds: 1.1
+  hitboxStartNormalized: 0.32
+  hitboxEndNormalized: 0.58

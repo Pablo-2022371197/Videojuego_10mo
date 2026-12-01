@@ -2933,6 +2933,7 @@ GameObject:
   - component: {fileID: 171944934687206258}
   - component: {fileID: 731637004743260636}
   - component: {fileID: 2904508958588515074}
+  - component: {fileID: 5647382910564738291}
   m_Layer: 0
   m_Name: Duende
   m_TagString: Untagged
@@ -3044,8 +3045,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e3f4a5b6c7d8499012aabbccddeeff09, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
-  maxHealth: 100
-  destroyOnDeath: 1
+  maxHealth: 80
+  destroyOnDeath: 0
 --- !u!195 &731637004743260636
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -3053,7 +3054,7 @@ NavMeshAgent:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2263001368726422640}
-  m_Enabled: 1
+  m_Enabled: 0
   m_AgentTypeID: 0
   m_Radius: 0.4
   m_Speed: 3.5
@@ -3084,6 +3085,22 @@ MonoBehaviour:
   stopDistance: 2
   holdStill: 0
   animator: {fileID: 0}
+--- !u!114 &5647382910564738291
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2263001368726422640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f2bbc20c22ad204a8ed239d1954d9c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DuendeAttack
+  combatConfig: {fileID: 11400000, guid: 7e4c1a90b2d34f6e9c8a7b6d5e4f3210, type: 2}
+  animator: {fileID: 6443578337857758658}
+  motor: {fileID: 2904508958588515074}
+  health: {fileID: 171944934687206258}
 --- !u!1 &2304659729633549069
 GameObject:
   m_ObjectHideFlags: 0

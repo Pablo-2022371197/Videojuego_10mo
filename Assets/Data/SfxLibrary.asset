@@ -29,10 +29,14 @@ MonoBehaviour:
   thunderNear02: {fileID: 8300000, guid: 549112b0f83971845b24bc96e37b0921, type: 3}
   thunderFar01: {fileID: 8300000, guid: 59d33712ea420504ca809e3f5159a5e2, type: 3}
   thunderFar02: {fileID: 8300000, guid: 2b993697885e0b043be40147c05a0702, type: 3}
-  duendeDeath: {fileID: 0}
-  bossAggro: {fileID: 0}
-  bossWhoosh: {fileID: 0}
-  bossSlam: {fileID: 0}
-  uiHover: {fileID: 0}
-  uiClick: {fileID: 0}
+  duendeDeath: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f2, type: 3}
+  duendeHurt: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f3, type: 3}
+  duendeWhoosh: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f4, type: 3}
+  bossAggro: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f5, type: 3}
+  bossWhoosh: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f6, type: 3}
+  bossSlam: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f7, type: 3}
+  bossHurt: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f8, type: 3}
+  bossDeath: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f9, type: 3}
+  uiHover: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f0, type: 3}
+  uiClick: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f1, type: 3}
   lockOn: {fileID: 0}

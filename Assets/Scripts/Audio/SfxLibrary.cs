@@ -36,9 +36,13 @@ public sealed class SfxLibrary : ScriptableObject
 
     [Header("Enemies")]
     [SerializeField] AudioClip duendeDeath;
+    [SerializeField] AudioClip duendeHurt;
+    [SerializeField] AudioClip duendeWhoosh;
     [SerializeField] AudioClip bossAggro;
     [SerializeField] AudioClip bossWhoosh;
     [SerializeField] AudioClip bossSlam;
+    [SerializeField] AudioClip bossHurt;
+    [SerializeField] AudioClip bossDeath;
 
     [Header("UI")]
     [SerializeField] AudioClip uiHover;
@@ -60,9 +64,13 @@ public sealed class SfxLibrary : ScriptableObject
     public AudioClip HealPickup => healPickup;
     public AudioClip PlayerDeath => playerDeath;
     public AudioClip DuendeDeath => duendeDeath;
+    public AudioClip DuendeHurt => duendeHurt;
+    public AudioClip DuendeWhoosh => duendeWhoosh;
     public AudioClip BossAggro => bossAggro;
     public AudioClip BossWhoosh => bossWhoosh;
     public AudioClip BossSlam => bossSlam;
+    public AudioClip BossHurt => bossHurt;
+    public AudioClip BossDeath => bossDeath;
     public AudioClip UiHover => uiHover;
     public AudioClip UiClick => uiClick;
     public AudioClip LockOn => lockOn;

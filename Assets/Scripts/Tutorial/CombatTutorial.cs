@@ -136,8 +136,8 @@ public sealed class CombatTutorial : MonoBehaviour
     void Awake()
     {
         BossMotor.TutorialHoldsChase = true;
-        _angel = _pendingAngel != null ? _pendingAngel : FindAngel();
         _pendingAngel = null;
+        _angel = FindAngel();
         _holdSeparationFrames = 8;
         BuildPrompt();
     }
@@ -147,17 +147,7 @@ public sealed class CombatTutorial : MonoBehaviour
     /// </summary>
     void Start()
     {
-        if (_angel == null)
-            _angel = FindAngel();
-
-        if (_angel == null)
-        {
-            StartCoroutine(WaitForAngel());
-            return;
-        }
-
-        SeparateFromBoss();
-        PrepareHealPractice();
+        StartCoroutine(BeginWhenReady());
     }
 
     /// <summary>
@@ -170,17 +160,27 @@ public sealed class CombatTutorial : MonoBehaviour
     }
 
     /// <summary>
-    /// El ángel a veces aún no está listo el mismo frame en que entra el volcán.
+    /// Espera un frame para el suelo y el spawn, y reintenta si el ángel aún no está.
     /// </summary>
-    IEnumerator WaitForAngel()
+    IEnumerator BeginWhenReady()
     {
+        yield return null;
         for (var i = 0; i < 60; i++)
         {
             _angel = FindAngel();
             if (_angel != null)
             {
+                VolcanPlayerSpawn.Apply();
                 SeparateFromBoss();
                 PrepareHealPractice();
+                for (var n = 0; n < 180; n++)
+                {
+                    VolcanPlayerSpawn.EnsureHealBreadcrumb();
+                    if (UnityEngine.Object.FindFirstObjectByType<HealPickup>(FindObjectsInactive.Exclude) != null)
+                        yield break;
+                    yield return null;
+                }
+
                 yield break;
             }
 
@@ -221,7 +221,7 @@ public sealed class CombatTutorial : MonoBehaviour
             Advance();
         else if (_step == Step.Dodge && _input.DodgePressedThisFrame)
             Advance();
-        else if (_step == Step.Heal && _input.HealPressedThisFrame)
+        else if (_step == Step.Heal && _input.HealPressedThisFrame && HasHealCharge())
             Advance();
         else if (_step == Step.LockOn && _input.LockOnPressedThisFrame)
             Advance();
@@ -262,7 +262,8 @@ public sealed class CombatTutorial : MonoBehaviour
         if (_holdSeparationFrames > 0 && _targetsReady)
         {
             _holdSeparationFrames--;
-            PlaceOnGround(_angel, _angelTarget);
+            if (!VolcanPlayerSpawn.HasPlayerMarker())
+                PlaceOnGround(_angel, _angelTarget);
             if (_boss != null)
                 PlaceOnGround(_boss, _bossTarget);
         }
@@ -307,7 +308,8 @@ public sealed class CombatTutorial : MonoBehaviour
         if (_step == Step.Heal)
         {
             _step = Step.LockOn;
-            SpawnDevil();
+            if (!HasPathGoblin())
+                SpawnDevil();
             return;
         }
 
@@ -327,7 +329,7 @@ public sealed class CombatTutorial : MonoBehaviour
     }
 
     /// <summary>
-    /// Baja 20 de vida y deja una carga para que R se pueda probar.
+    /// Baja 20 de vida. La carga se recoge en el HealGlow del camino.
     /// </summary>
     void PrepareHealPractice()
     {
@@ -337,10 +339,26 @@ public sealed class CombatTutorial : MonoBehaviour
         var health = _angel.GetComponent<Health>();
         if (health != null)
             health.SetCurrent(health.MaxHealth - TutorialMissingHealth);
+    }
 
+    bool HasHealCharge()
+    {
+        if (_angel == null)
+            return false;
         var heal = _angel.GetComponent<PlayerHealUse>();
-        if (heal != null && heal.Charges < 1)
-            heal.AddCharges(1);
+        return heal != null && heal.Charges > 0;
+    }
+
+    static bool HasPathGoblin()
+    {
+        var motors = UnityEngine.Object.FindObjectsByType<DuendeMotor>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (var i = 0; i < motors.Length; i++)
+        {
+            if (motors[i] != null && motors[i].IsPooledLive && !motors[i].HoldStill)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -533,13 +551,14 @@ public sealed class CombatTutorial : MonoBehaviour
     }
 
     /// <summary>
-    /// Empuja al ángel hacia atrás y al jefe más atrás, sobre el suelo, mirándose.
+    /// Si hay spawning point, el ángel no se mueve. El jefe sí se separa un poco.
     /// </summary>
     void SeparateFromBoss()
     {
         if (_angel == null)
             return;
 
+        var keepAngel = VolcanPlayerSpawn.HasPlayerMarker();
         if (!_targetsReady)
         {
             var bossObject = GameObject.Find("ImmortalDemonic");
@@ -553,24 +572,28 @@ public sealed class CombatTutorial : MonoBehaviour
                 away = Vector3.back;
             away.Normalize();
 
-            _angelTarget = _angel.position + away * AngelPushMeters;
+            _angelTarget = keepAngel ? _angel.position : _angel.position + away * AngelPushMeters;
             _bossTarget = _boss.position - away * BossPushMeters;
             _targetsReady = true;
         }
 
-        PlaceOnGround(_angel, _angelTarget);
+        if (!keepAngel)
+            PlaceOnGround(_angel, _angelTarget);
         if (_boss != null)
             PlaceOnGround(_boss, _bossTarget);
 
         if (_boss == null)
             return;
 
-        var face = _boss.position - _angel.position;
-        face.y = 0f;
-        if (face.sqrMagnitude > 0.01f)
+        if (!keepAngel)
         {
-            _angel.rotation = Quaternion.LookRotation(face.normalized, Vector3.up);
-            _boss.rotation = Quaternion.LookRotation(-face.normalized, Vector3.up);
+            var face = _boss.position - _angel.position;
+            face.y = 0f;
+            if (face.sqrMagnitude > 0.01f)
+            {
+                _angel.rotation = Quaternion.LookRotation(face.normalized, Vector3.up);
+                _boss.rotation = Quaternion.LookRotation(-face.normalized, Vector3.up);
+            }
         }
 
         var motor = _boss.GetComponent<BossMotor>();
@@ -622,10 +645,6 @@ public sealed class CombatTutorial : MonoBehaviour
         if (_spawned || _angel == null)
             return;
 
-        var prefab = LoadDevil();
-        if (prefab == null)
-            return;
-
         _spawned = true;
         var ahead = _angel.forward;
         var cam = Camera.main;
@@ -639,21 +658,46 @@ public sealed class CombatTutorial : MonoBehaviour
         _angelTarget = _angel.position - ahead * 3.5f;
         _targetsReady = true;
         _holdSeparationFrames = 0;
-        PlaceOnGround(_angel, _angelTarget);
+        if (!VolcanPlayerSpawn.HasPlayerMarker())
+            PlaceOnGround(_angel, _angelTarget);
 
         var spot = _angel.position + ahead * DevilDistance;
-        var instance = Instantiate(prefab);
-        instance.name = "Duende";
+        var lookRot = Quaternion.identity;
+        var lookDir = _angel.position - spot;
+        lookDir.y = 0f;
+        if (lookDir.sqrMagnitude > 0.01f)
+            lookRot = Quaternion.LookRotation(lookDir.normalized, Vector3.up);
+
+        var motor = DuendePool.TryGet(spot, lookRot, 1, holdStill: true);
+        GameObject instance;
+        if (motor != null)
+        {
+            instance = motor.gameObject;
+        }
+        else
+        {
+            var prefab = LoadDevil();
+            if (prefab == null)
+            {
+                _spawned = false;
+                return;
+            }
+
+            instance = Instantiate(prefab);
+            instance.name = "Duende";
+            motor = instance.GetComponent<DuendeMotor>();
+            if (motor != null)
+                motor.HoldStill = true;
+            instance.transform.SetPositionAndRotation(spot, lookRot);
+        }
+
         var cleanup = instance.GetComponent<TutorialDevilCleanup>();
         if (cleanup == null)
             cleanup = instance.AddComponent<TutorialDevilCleanup>();
         FixDevilMaterials(instance, cleanup);
-        PlaceOnGround(instance.transform, spot);
+        PlaceOnGround(instance.transform, instance.transform.position);
         FitHeight(instance, 1.55f);
 
-        var motor = instance.GetComponent<DuendeMotor>();
-        if (motor != null)
-            motor.HoldStill = true;
         var agent = instance.GetComponent<UnityEngine.AI.NavMeshAgent>();
         if (agent != null)
             agent.enabled = false;
@@ -671,8 +715,7 @@ public sealed class CombatTutorial : MonoBehaviour
             health = instance.AddComponent<Health>();
         }
 
-        health.ResetTo(1, destroyWhenDead: true);
-        health.Died += cleanup.ReleaseNow;
+        health.ResetTo(1, destroyWhenDead: false);
         if (instance.GetComponentInChildren<LockOnTarget>() == null)
         {
             var aim = new GameObject("DuendeAim");
@@ -680,11 +723,6 @@ public sealed class CombatTutorial : MonoBehaviour
             aim.transform.localPosition = new Vector3(0f, 1.1f, 0f);
             aim.AddComponent<LockOnTarget>();
         }
-
-        var look = _angel.position - instance.transform.position;
-        look.y = 0f;
-        if (look.sqrMagnitude > 0.01f)
-            instance.transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
 
         var animator = instance.GetComponentInChildren<Animator>();
         if (animator != null)
@@ -714,14 +752,28 @@ public sealed class CombatTutorial : MonoBehaviour
         {
             var source = renderers[i].sharedMaterials;
             var next = new Material[source.Length];
+            var changed = false;
             for (var m = 0; m < source.Length; m++)
             {
+                if (IsUrpLit(source[m]))
+                {
+                    next[m] = source[m];
+                    continue;
+                }
+
                 next[m] = ToUrpLit(source[m], shader);
                 cleanup.Track(next[m]);
+                changed = true;
             }
 
-            renderers[i].sharedMaterials = next;
+            if (changed)
+                renderers[i].sharedMaterials = next;
         }
+    }
+
+    static bool IsUrpLit(Material material)
+    {
+        return material != null && material.shader != null && material.shader.name.StartsWith("Universal Render Pipeline");
     }
 
     /// <summary>
@@ -843,8 +895,9 @@ public sealed class CombatTutorial : MonoBehaviour
         var readers = UnityEngine.Object.FindObjectsByType<PlayerInputReader>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         for (var i = 0; i < readers.Length; i++)
         {
-            if (readers[i] != null)
-                return readers[i].transform;
+            if (readers[i] == null || readers[i].gameObject.scene.name == "MainMenu")
+                continue;
+            return readers[i].transform;
         }
 
         var named = GameObject.Find("Archangel");
@@ -871,7 +924,7 @@ public sealed class TutorialDevilCleanup : MonoBehaviour
     }
 
     /// <summary>
-    /// Lo llama la muerte: deja de dibujar y suelta los materiales antes de destruir el objeto.
+    /// Suelta materiales runtime. No apaga malla ni animator: el pool reutiliza el objeto.
     /// </summary>
     public void ReleaseNow()
     {
@@ -879,17 +932,6 @@ public sealed class TutorialDevilCleanup : MonoBehaviour
             return;
 
         _released = true;
-        var renderers = GetComponentsInChildren<Renderer>(true);
-        for (var i = 0; i < renderers.Length; i++)
-        {
-            if (renderers[i] != null)
-                renderers[i].enabled = false;
-        }
-
-        var animator = GetComponentInChildren<Animator>();
-        if (animator != null)
-            animator.enabled = false;
-
         for (var i = 0; i < _runtimeMaterials.Count; i++)
         {
             if (_runtimeMaterials[i] != null)

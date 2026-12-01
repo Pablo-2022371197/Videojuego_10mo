@@ -458,9 +458,13 @@ public static class GameAudioMixerBootstrap
         AssignClip(so, "thunderFar01", "Assets/Audio/SFX/Ambient/thunder_far_01.wav");
         AssignClip(so, "thunderFar02", "Assets/Audio/SFX/Ambient/thunder_far_02.wav");
         AssignClip(so, "duendeDeath", "Assets/Audio/SFX/Enemies/duende_death.wav");
+        AssignClip(so, "duendeHurt", "Assets/Audio/SFX/Enemies/duende_hurt.wav");
+        AssignClip(so, "duendeWhoosh", "Assets/Audio/SFX/Enemies/duende_whoosh.wav");
         AssignClip(so, "bossAggro", "Assets/Audio/SFX/Enemies/boss_aggro.wav");
         AssignClip(so, "bossWhoosh", "Assets/Audio/SFX/Enemies/boss_whoosh.wav");
         AssignClip(so, "bossSlam", "Assets/Audio/SFX/Enemies/boss_slam.wav");
+        AssignClip(so, "bossHurt", "Assets/Audio/SFX/Enemies/boss_hurt.wav");
+        AssignClip(so, "bossDeath", "Assets/Audio/SFX/Enemies/boss_death.wav");
         AssignClip(so, "uiHover", "Assets/Audio/SFX/UI/ui_hover.wav");
         AssignClip(so, "uiClick", "Assets/Audio/SFX/UI/ui_click.wav");
         AssignClip(so, "lockOn", "Assets/Audio/SFX/UI/lock_on.wav");

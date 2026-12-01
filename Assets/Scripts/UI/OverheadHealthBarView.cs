@@ -127,7 +127,7 @@ public sealed class OverheadHealthBarView : MonoBehaviour
     {
         playerLockOn = lockOn;
         lockOnTarget = target;
-        var health = target != null ? target.GetComponent<Health>() : null;
+        var health = target != null ? target.OwnerHealth : null;
         var healthChanged = targetHealth != health;
         targetHealth = health;
         if (healthChanged)
@@ -159,12 +159,19 @@ public sealed class OverheadHealthBarView : MonoBehaviour
     /// </summary>
     void LateUpdate()
     {
-        if (lockOnTarget == null || targetHealth == null)
+        if (lockOnTarget == null)
         {
             FadeToward(0f);
             ApplyFade();
             if (_fade <= 0.001f)
                 Destroy(gameObject);
+            return;
+        }
+
+        if (!lockOnTarget.gameObject.activeInHierarchy || targetHealth == null)
+        {
+            FadeToward(0f);
+            ApplyFade();
             return;
         }
 
@@ -196,7 +203,7 @@ public sealed class OverheadHealthBarView : MonoBehaviour
 
     bool ShouldShow()
     {
-        if (!targetHealth.IsAlive)
+        if (!targetHealth.IsAlive || !lockOnTarget.gameObject.activeInHierarchy)
             return false;
 
         if (playerLockOn != null && playerLockOn.IsLockedOnto(lockOnTarget))
@@ -250,6 +257,8 @@ public sealed class OverheadHealthBarView : MonoBehaviour
 
         var world = lockOnTarget.AimWorldPoint + Vector3.up * offset;
         var body = lockOnTarget.GetComponent<Collider>();
+        if (body == null)
+            body = lockOnTarget.GetComponentInParent<Collider>();
         if (body != null)
             world = new Vector3(body.bounds.center.x, body.bounds.max.y + 0.12f, body.bounds.center.z);
         var screen = _viewCamera.WorldToScreenPoint(world);

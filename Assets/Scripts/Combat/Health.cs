@@ -55,7 +55,7 @@ public sealed class Health : MonoBehaviour
     }
 
     /// <summary>
-    /// Fija la vida máxima y la actual. El duende del tutorial queda en 1 y se destruye al morir.
+    /// Fija la vida máxima y la actual. El duende del tutorial queda en 1; el pool no destruye.
     /// </summary>
     public void ResetTo(int amount, bool destroyWhenDead)
     {

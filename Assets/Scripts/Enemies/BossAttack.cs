@@ -766,6 +766,7 @@ public sealed class BossAttack : MonoBehaviour
         ResetVisualPose();
         SetAllHitboxes(false);
         SetHitboxRadiusScale(1f);
+        CombatSfx.PlayBossDeath(transform.position);
         if (motor != null)
             motor.EndAttackHold();
     }
@@ -776,6 +777,7 @@ public sealed class BossAttack : MonoBehaviour
     void HandleDamaged()
     {
         _hitRecoil = 1f;
+        CombatSfx.PlayBossHurt(transform.position);
     }
 
     /// <summary>

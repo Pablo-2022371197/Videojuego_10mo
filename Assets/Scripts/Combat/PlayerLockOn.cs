@@ -52,7 +52,7 @@ public sealed class PlayerLockOn : MonoBehaviour
         get
         {
             var target = _currentTarget != null ? _currentTarget : FindNearestInRange();
-            return target != null ? target.GetComponent<Health>() : null;
+            return target != null ? target.OwnerHealth : null;
         }
     }
 
@@ -62,7 +62,7 @@ public sealed class PlayerLockOn : MonoBehaviour
         get
         {
             var boss = FindBossInHealthBarRange();
-            return boss != null ? boss.GetComponent<Health>() : null;
+            return boss != null ? boss.OwnerHealth : null;
         }
     }
 
@@ -296,7 +296,7 @@ public sealed class PlayerLockOn : MonoBehaviour
             if (target == null || target == _currentTarget)
                 continue;
 
-            var targetHealth = target.GetComponent<Health>();
+            var targetHealth = target.OwnerHealth;
             if (targetHealth != null && !targetHealth.IsAlive)
                 continue;
 
@@ -363,7 +363,7 @@ public sealed class PlayerLockOn : MonoBehaviour
             if (target == null)
                 continue;
 
-            var targetHealth = target.GetComponent<Health>();
+            var targetHealth = target.OwnerHealth;
             if (targetHealth != null && !targetHealth.IsAlive)
                 continue;
 
@@ -395,7 +395,7 @@ public sealed class PlayerLockOn : MonoBehaviour
             if (!IsBossTarget(target))
                 continue;
 
-            var targetHealth = target.GetComponent<Health>();
+            var targetHealth = target.OwnerHealth;
             if (targetHealth != null && !targetHealth.IsAlive)
                 continue;
 
@@ -430,7 +430,10 @@ public sealed class PlayerLockOn : MonoBehaviour
     /// </summary>
     public static bool IsBossTarget(LockOnTarget target)
     {
-        return target != null && target.GetComponent<BossAttack>() != null;
+        if (target == null)
+            return false;
+        return target.GetComponent<BossAttack>() != null
+            || target.GetComponentInParent<BossAttack>() != null;
     }
 
     /// <summary>

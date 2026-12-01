@@ -340,14 +340,27 @@ public sealed class SwordHitbox : MonoBehaviour
     /// </summary>
     public static SwordHitbox[] EnsureOnWeaponBones(Transform root, Transform ownerRoot, int damage)
     {
-        var bones = FindWeaponBones(root);
+        return EnsureOnNamedBones(root, ownerRoot, damage, new[] { "Bone_Weapon_L", "Bone_Weapon_R" }, 4.9f);
+    }
+
+    /// <summary>
+    /// Crea o reutiliza una hitbox por cada nombre de hueso (igualdad exacta o Contains).
+    /// </summary>
+    public static SwordHitbox[] EnsureOnNamedBones(
+        Transform root,
+        Transform ownerRoot,
+        int damage,
+        string[] boneNames,
+        float fallbackLength = 4.9f)
+    {
+        var bones = FindBonesByNames(root, boneNames);
         if (bones.Length == 0)
-            Debug.LogWarning("SwordHitbox: no se encontraron huesos Bone_Weapon_L/R en " + root.name);
+            Debug.LogWarning("SwordHitbox: no se encontraron huesos de arma en " + root.name);
 
         var skinnedMesh = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
         var results = new SwordHitbox[bones.Length];
         for (var i = 0; i < bones.Length; i++)
-            results[i] = EnsureOnBone(bones[i], ownerRoot, damage, playerOnly: true, skinnedMesh);
+            results[i] = EnsureOnBone(bones[i], ownerRoot, damage, playerOnly: true, skinnedMesh, fallbackLength);
         return results;
     }
 
@@ -361,6 +374,20 @@ public sealed class SwordHitbox : MonoBehaviour
         bool playerOnly,
         SkinnedMeshRenderer skinnedMesh = null)
     {
+        return EnsureOnBone(bone, ownerRoot, damage, playerOnly, skinnedMesh, 4.9f);
+    }
+
+    /// <summary>
+    /// Capsule trigger hija del hueso, con longitud de fallback si el hueso no tiene hijos.
+    /// </summary>
+    public static SwordHitbox EnsureOnBone(
+        Transform bone,
+        Transform ownerRoot,
+        int damage,
+        bool playerOnly,
+        SkinnedMeshRenderer skinnedMesh,
+        float fallbackLength)
+    {
         if (bone == null)
             return null;
 
@@ -368,13 +395,13 @@ public sealed class SwordHitbox : MonoBehaviour
         if (existing != null)
         {
             existing.Configure(ownerRoot, damage, playerOnly);
-            FitWeaponCapsule(existing.transform, bone, skinnedMesh);
+            FitWeaponCapsule(existing.transform, bone, skinnedMesh, fallbackLength);
             return existing;
         }
 
         var hitboxGo = new GameObject("SwordHitbox");
         hitboxGo.transform.SetParent(bone, false);
-        FitWeaponCapsule(hitboxGo.transform, bone, skinnedMesh);
+        FitWeaponCapsule(hitboxGo.transform, bone, skinnedMesh, fallbackLength);
         EnsureHitboxRigidbody(hitboxGo);
         var hitbox = hitboxGo.AddComponent<SwordHitbox>();
         hitbox.Configure(ownerRoot, damage, playerOnly);
@@ -382,17 +409,45 @@ public sealed class SwordHitbox : MonoBehaviour
     }
 
     /// <summary>
-    /// Huesos de arma izquierda y derecha del esqueleto del jefe.
+    /// Busca huesos por nombre exacto; si no hay, por Contains.
     /// </summary>
-    static Transform[] FindWeaponBones(Transform root)
+    static Transform[] FindBonesByNames(Transform root, string[] boneNames)
     {
-        var list = new List<Transform>(2);
+        var list = new List<Transform>(boneNames != null ? boneNames.Length : 0);
+        if (root == null || boneNames == null || boneNames.Length == 0)
+            return list.ToArray();
+
         var transforms = root.GetComponentsInChildren<Transform>(true);
-        for (var i = 0; i < transforms.Length; i++)
+        for (var n = 0; n < boneNames.Length; n++)
         {
-            var name = transforms[i].name;
-            if (name.Contains("Bone_Weapon_L") || name.Contains("Bone_Weapon_R"))
-                list.Add(transforms[i]);
+            var wanted = boneNames[n];
+            if (string.IsNullOrEmpty(wanted))
+                continue;
+
+            Transform found = null;
+            for (var i = 0; i < transforms.Length; i++)
+            {
+                if (transforms[i].name == wanted)
+                {
+                    found = transforms[i];
+                    break;
+                }
+            }
+
+            if (found == null)
+            {
+                for (var i = 0; i < transforms.Length; i++)
+                {
+                    if (transforms[i].name.Contains(wanted))
+                    {
+                        found = transforms[i];
+                        break;
+                    }
+                }
+            }
+
+            if (found != null)
+                list.Add(found);
         }
 
         return list.ToArray();
@@ -401,12 +456,16 @@ public sealed class SwordHitbox : MonoBehaviour
     /// <summary>
     /// Ajusta la cápsula a los vértices de la hoja; si no hay malla, usa el eje del hueso.
     /// </summary>
-    static void FitWeaponCapsule(Transform hitboxTransform, Transform bone, SkinnedMeshRenderer skinnedMesh)
+    static void FitWeaponCapsule(
+        Transform hitboxTransform,
+        Transform bone,
+        SkinnedMeshRenderer skinnedMesh,
+        float fallbackLength = 4.9f)
     {
         if (TryFitCapsuleToSkinnedBone(hitboxTransform, bone, skinnedMesh))
             return;
 
-        FitCapsuleAlongBone(hitboxTransform, bone);
+        FitCapsuleAlongBone(hitboxTransform, bone, fallbackLength);
     }
 
     /// <summary>
@@ -505,13 +564,14 @@ public sealed class SwordHitbox : MonoBehaviour
     /// <summary>
     /// Capsule a lo largo del eje local +Z del hueso (hoja), no del dummy Mesh_Base.
     /// </summary>
-    static void FitCapsuleAlongBone(Transform hitboxTransform, Transform bone)
+    static void FitCapsuleAlongBone(Transform hitboxTransform, Transform bone, float fallbackLength = 4.9f)
     {
         hitboxTransform.localPosition = Vector3.zero;
         hitboxTransform.localRotation = Quaternion.identity;
         hitboxTransform.localScale = Vector3.one;
 
-        var tipLocal = Vector3.forward * 4.9f;
+        var fallback = Mathf.Max(0.08f, fallbackLength);
+        var tipLocal = Vector3.forward * fallback;
         for (var i = 0; i < bone.childCount; i++)
         {
             var child = bone.GetChild(i);
@@ -529,8 +589,8 @@ public sealed class SwordHitbox : MonoBehaviour
         var length = tipLocal.magnitude;
         if (length < 0.05f)
         {
-            tipLocal = Vector3.forward * 4.9f;
-            length = 4.9f;
+            tipLocal = Vector3.forward * fallback;
+            length = fallback;
         }
 
         ApplyCapsule(hitboxTransform, tipLocal * 0.5f, tipLocal / length, length,

@@ -174,6 +174,18 @@ public sealed class CombatSfx : MonoBehaviour
         sfx.Play(sfx._library != null ? sfx._library.DuendeDeath : null, sfx.SfxGroup, position, 0.75f, CombatPitchJitter, 0.95f);
     }
 
+    public static void PlayDuendeHurt(Vector3 position)
+    {
+        var sfx = Ensure();
+        sfx.Play(sfx._library != null ? sfx._library.DuendeHurt : null, sfx.SfxGroup, position, 0.55f, CombatPitchJitter, 0.9f);
+    }
+
+    public static void PlayDuendeWhoosh(Vector3 position)
+    {
+        var sfx = Ensure();
+        sfx.Play(sfx._library != null ? sfx._library.DuendeWhoosh : null, sfx.SfxGroup, position, 0.6f, CombatPitchJitter, 0.85f);
+    }
+
     public static void PlayBossAggro(Vector3 position)
     {
         var sfx = Ensure();
@@ -184,13 +196,28 @@ public sealed class CombatSfx : MonoBehaviour
     {
         var sfx = Ensure();
         var pitch = Mathf.Pow(2f, BossWhooshSemitones / 12f);
-        sfx.Play(sfx._library != null ? sfx._library.SwordWhoosh : null, sfx.SfxGroup, position, 0.55f, CombatPitchJitter, 1f, pitch, BossWhooshBass);
+        var clip = sfx._library != null && sfx._library.BossWhoosh != null
+            ? sfx._library.BossWhoosh
+            : sfx._library != null ? sfx._library.SwordWhoosh : null;
+        sfx.Play(clip, sfx.SfxGroup, position, 0.55f, CombatPitchJitter, 1f, pitch, BossWhooshBass);
     }
 
     public static void PlayBossSlam(Vector3 position)
     {
         var sfx = Ensure();
         sfx.Play(sfx._library != null ? sfx._library.BossSlam : null, sfx.SfxGroup, position, 0.7f, CombatPitchJitter, 1f);
+    }
+
+    public static void PlayBossHurt(Vector3 position)
+    {
+        var sfx = Ensure();
+        sfx.Play(sfx._library != null ? sfx._library.BossHurt : null, sfx.SfxGroup, position, 0.5f, CombatPitchJitter, 1f);
+    }
+
+    public static void PlayBossDeath(Vector3 position)
+    {
+        var sfx = Ensure();
+        sfx.Play(sfx._library != null ? sfx._library.BossDeath : null, sfx.SfxGroup, position, 0.4f, CombatPitchJitter, 1f);
     }
 
     /// <summary>
