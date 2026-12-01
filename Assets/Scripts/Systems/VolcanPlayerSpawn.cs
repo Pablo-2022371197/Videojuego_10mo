@@ -10,7 +10,7 @@ public static class VolcanPlayerSpawn
 {
     public const string MarkerName = "spawning point";
     const string VolcanSceneName = "Volcan";
-    const string HealPrefabPath = "Assets/Prefabs/Items/HealGlow.prefab";
+    const string HealPrefabPath = "Assets/Resources/Prefabs/Items/HealGlow.prefab";
     const float HealAlongPath = 0.4f;
     const float HealHover = 0.55f;
 
@@ -109,21 +109,14 @@ public static class VolcanPlayerSpawn
         if (prefab == null)
             prefab = Resources.Load<GameObject>("Prefabs/Items/HealGlow");
 
-        GameObject go;
-        if (prefab != null)
+        if (prefab == null)
         {
-            go = Object.Instantiate(prefab, position, Quaternion.identity);
-        }
-        else
-        {
-            go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Object.Destroy(go.GetComponent<Collider>());
-            go.transform.localScale = Vector3.one * 0.8f;
-            go.AddComponent<HealPickup>();
-            go.transform.position = position;
+            Debug.LogWarning(
+                "VolcanPlayerSpawn: no se encontró HealGlow (Assets/Resources/Prefabs/Items/HealGlow).");
+            return null;
         }
 
-        return go;
+        return Object.Instantiate(prefab, position, Quaternion.identity);
     }
 
     static Vector3 FirstGoblinMarker(Vector3 fallback)

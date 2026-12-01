@@ -40,3 +40,4 @@ MonoBehaviour:
   uiHover: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f0, type: 3}
   uiClick: {fileID: 8300000, guid: 8c1a2b3d4e5f60718293a4b5c6d7e8f1, type: 3}
   lockOn: {fileID: 0}
+  combatMusic: {fileID: 8300000, guid: 35a8685400097cd41b01d4c00b70b0b8, type: 3}

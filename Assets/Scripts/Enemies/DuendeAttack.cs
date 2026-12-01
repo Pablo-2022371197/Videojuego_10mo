@@ -165,7 +165,7 @@ public sealed class DuendeAttack : MonoBehaviour
         _attacking = true;
         _hitboxWasActive = false;
         _swingId++;
-        _swingToken.HasHit = false;
+        _swingToken.Reset();
         motor?.NotifyAttackStarted();
 
         var damage = combatConfig != null ? combatConfig.Damage : 15;

@@ -2,19 +2,34 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Trigger en la hoja: caja en el Arcángel, cápsula en el jefe. Daño una vez por swing a <see cref="Health"/>.
+/// Trigger en la hoja: caja en el Arcángel, cápsula en el jefe. Cada <see cref="Health"/> recibe daño una vez por swing.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(DamageHitbox))]
 public sealed class SwordHitbox : MonoBehaviour
 {
     /// <summary>
-    /// Token compartido: un swing con varias hojas solo inflige daño una vez.
+    /// Token compartido: cada <see cref="Health"/> solo recibe daño una vez por swing
+    /// (varias hojas del mismo ataque no duplican golpe al mismo objetivo).
     /// </summary>
     public sealed class SwingHitToken
     {
-        /// <summary>True si este swing ya aplicó daño.</summary>
-        public bool HasHit;
+        readonly HashSet<Health> _hitTargets = new HashSet<Health>();
+
+        /// <summary>Reinicia el registro de objetivos para un nuevo swing.</summary>
+        public void Reset()
+        {
+            _hitTargets.Clear();
+        }
+
+        /// <summary>True si este swing aún no dañó a <paramref name="health"/>.</summary>
+        public bool TryRegisterHit(Health health)
+        {
+            if (health == null)
+                return false;
+
+            return _hitTargets.Add(health);
+        }
     }
 
     [SerializeField] CombatConfig config;
@@ -110,7 +125,7 @@ public sealed class SwordHitbox : MonoBehaviour
     {
         _swingId = swingId;
         _hitToken = sharedToken != null ? sharedToken : new SwingHitToken();
-        _hitToken.HasHit = false;
+        _hitToken.Reset();
         _hasPlayedWallVfxThisSwing = false;
         _wallChecked.Clear();
     }
@@ -213,13 +228,11 @@ public sealed class SwordHitbox : MonoBehaviour
     /// </summary>
     void TryHitEnemy(Collider other, Health health)
     {
-        if (_hitToken != null && _hitToken.HasHit)
+        if (_hitToken != null && !_hitToken.TryRegisterHit(health))
             return;
 
         var damage = damageOverride > 0 ? damageOverride : (config != null ? config.Damage : 18);
         health.TakeDamage(damage);
-        if (_hitToken != null)
-            _hitToken.HasHit = true;
 
         var point = other.ClosestPoint(transform.position);
         var away = point - other.bounds.center;

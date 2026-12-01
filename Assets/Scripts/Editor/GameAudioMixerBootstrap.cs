@@ -468,6 +468,7 @@ public static class GameAudioMixerBootstrap
         AssignClip(so, "uiHover", "Assets/Audio/SFX/UI/ui_hover.wav");
         AssignClip(so, "uiClick", "Assets/Audio/SFX/UI/ui_click.wav");
         AssignClip(so, "lockOn", "Assets/Audio/SFX/UI/lock_on.wav");
+        AssignClip(so, "combatMusic", HurtMusic.MusicAssetPath);
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(library);
         AssetDatabase.SaveAssets();

@@ -140,7 +140,7 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
     }
 
     /// <summary>
-    /// Primero la barra. Luego cinco segundos en negro para que el volcán se asiente,
+    /// Primero la barra. Luego tres segundos en negro para que el volcán se asiente,
     /// y después el trailer. La cámara queda detrás del ángel al soltar el control.
     /// </summary>
     public void BeginWithTrailer(string sceneName)
@@ -186,7 +186,7 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
 
         StartCoroutine(WarmSpawnView(() => warmDone = true));
 
-        const float blackSeconds = 5f;
+        const float blackSeconds = 3f;
         var black = 0f;
         while (black < blackSeconds || !warmDone)
         {

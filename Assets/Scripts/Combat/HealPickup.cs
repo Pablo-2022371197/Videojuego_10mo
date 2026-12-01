@@ -13,12 +13,13 @@ public sealed class HealPickup : MonoBehaviour
     bool _consumed;
 
     /// <summary>
-    /// Aplica material de brillo, luz y collider trigger.
+    /// Collider trigger y física primero; visual y luz después (Awake no debe fallar antes del trigger).
     /// </summary>
     void Awake()
     {
-        ApplyVisual();
         EnsureTrigger();
+        EnsurePickupRigidbody();
+        ApplyVisual();
         EnsureLight();
     }
 
@@ -52,10 +53,17 @@ public sealed class HealPickup : MonoBehaviour
             return;
 
         _consumed = true;
-        healUse.AddCharges(chargesToAdd);
-        SoftParticleFactory.PlayHealPickup(transform.position);
-        CombatSfx.PlayHealPickup(transform.position);
-        Destroy(gameObject);
+        var position = transform.position;
+        try
+        {
+            healUse.AddCharges(chargesToAdd);
+            SoftParticleFactory.PlayHealPickup(position);
+            CombatSfx.PlayHealPickup(position);
+        }
+        finally
+        {
+            Destroy(gameObject);
+        }
     }
 
     void ApplyVisual()
@@ -66,7 +74,9 @@ public sealed class HealPickup : MonoBehaviour
         if (renderer == null)
             return;
 
-        renderer.sharedMaterial = RuntimeUnlit.Create(GlowColor, transparent: true);
+        var material = RuntimeUnlit.Create(GlowColor, transparent: true);
+        if (material != null)
+            renderer.sharedMaterial = material;
     }
 
     void EnsureTrigger()
@@ -77,6 +87,16 @@ public sealed class HealPickup : MonoBehaviour
 
         sphere.isTrigger = true;
         sphere.radius = 0.75f;
+    }
+
+    void EnsurePickupRigidbody()
+    {
+        var body = GetComponent<Rigidbody>();
+        if (body == null)
+            body = gameObject.AddComponent<Rigidbody>();
+
+        body.isKinematic = true;
+        body.useGravity = false;
     }
 
     void EnsureLight()

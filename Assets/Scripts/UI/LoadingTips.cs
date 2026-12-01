@@ -2,12 +2,13 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Banco de tips de carga. Instancia: <c>Assets/Data/LoadingTips.asset</c>.
+/// Banco de tips de carga. Instancia: <c>Assets/Resources/LoadingTips.asset</c>.
 /// </summary>
 [CreateAssetMenu(fileName = "LoadingTips", menuName = "UI/Loading Tips")]
 public sealed class LoadingTips : ScriptableObject
 {
-    public const string DefaultAssetPath = "Assets/Data/LoadingTips.asset";
+    public const string DefaultAssetPath = "Assets/Resources/LoadingTips.asset";
+    public const string ResourcesName = "LoadingTips";
 
     static LoadingTips _cached;
     static int _lastIndex = -1;
@@ -25,6 +26,11 @@ public sealed class LoadingTips : ScriptableObject
     {
         if (_cached != null)
             return _cached;
+
+        _cached = Resources.Load<LoadingTips>(ResourcesName);
+        if (_cached != null)
+            return _cached;
+
         var loaded = Resources.FindObjectsOfTypeAll<LoadingTips>();
         for (var i = 0; i < loaded.Length; i++)
         {

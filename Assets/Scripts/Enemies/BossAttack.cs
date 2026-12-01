@@ -371,7 +371,7 @@ public sealed class BossAttack : MonoBehaviour
         _leanFadingOut = false;
         _slamShakePlayed = false;
         _swingId++;
-        _swingToken.HasHit = false;
+        _swingToken.Reset();
         _hitboxWasActive = false;
 
         if (motor != null)
@@ -795,6 +795,7 @@ public sealed class BossAttack : MonoBehaviour
         CombatSfx.PlayBossDeath(transform.position);
         if (motor != null)
             motor.EndAttackHold();
+        DemoCompleteView.NotifyBossDefeated();
     }
 
     /// <summary>

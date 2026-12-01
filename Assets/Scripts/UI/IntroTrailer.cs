@@ -115,11 +115,10 @@ public sealed class IntroTrailer : MonoBehaviour
             yield return null;
         }
 
-        if (_audio != null)
-            _audio.volume = 0f;
-
         _playing = true;
         _player.Play();
+        if (_audio != null)
+            _audio.volume = 1f;
 
         var preroll = 0f;
         while (_playing)
@@ -138,15 +137,12 @@ public sealed class IntroTrailer : MonoBehaviour
             yield break;
         }
 
-        if (_audio != null)
-            _audio.volume = 1f;
         Show();
     }
 
     bool TryPrepare()
     {
-        var path = Path.Combine(Application.dataPath, "Video", "TRAILER ANGEL.mp4");
-        if (!File.Exists(path))
+        if (!TryResolveTrailerPath(out var path))
             return false;
 
         _rt = new RenderTexture(1920, 1080, 0);
@@ -177,6 +173,16 @@ public sealed class IntroTrailer : MonoBehaviour
         _player.errorReceived += (_, __) => _playing = false;
         _player.Prepare();
         return true;
+    }
+
+    static bool TryResolveTrailerPath(out string path)
+    {
+        path = Path.Combine(Application.streamingAssetsPath, "Video", "TRAILER ANGEL.mp4");
+        if (File.Exists(path))
+            return true;
+
+        path = Path.Combine(Application.dataPath, "Video", "TRAILER ANGEL.mp4");
+        return File.Exists(path);
     }
 
     /// <summary>Empieza a decodificar el video. La carga del mapa ya terminó.</summary>

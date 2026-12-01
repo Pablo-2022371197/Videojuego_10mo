@@ -76,6 +76,8 @@ public sealed class HurtMusic : MonoBehaviour
         _reverb.reverbPreset = AudioReverbPreset.Off;
         if (_pendingClip != null)
             _source.clip = _pendingClip;
+        else if (library != null)
+            _source.clip = library.CombatMusic;
         if (_pendingGroup != null)
             _source.outputAudioMixerGroup = _pendingGroup;
         else if (library != null)

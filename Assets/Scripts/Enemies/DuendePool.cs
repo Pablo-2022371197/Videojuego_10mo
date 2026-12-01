@@ -51,6 +51,7 @@ public sealed class DuendePool : MonoBehaviour
     {
         if (scene.name != VolcanSceneName)
             return;
+        DemoCompleteView.ResetProgress();
         TryHarvest();
         var pool = Object.FindFirstObjectByType<DuendePool>();
         if (pool != null)
@@ -188,6 +189,7 @@ public sealed class DuendePool : MonoBehaviour
             return;
 
         _pool.Release(motor);
+        TryPresentDemoComplete();
     }
 
     /// <summary>
@@ -195,6 +197,8 @@ public sealed class DuendePool : MonoBehaviour
     /// </summary>
     public void RestoreAfterRematch()
     {
+        DemoCompleteView.ResetProgress();
+
         var motors = Object.FindObjectsByType<DuendeMotor>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         for (var i = 0; i < motors.Length; i++)
         {
@@ -364,5 +368,25 @@ public sealed class DuendePool : MonoBehaviour
     {
         if (motor != null)
             Destroy(motor.gameObject);
+    }
+
+    void TryPresentDemoComplete()
+    {
+        if (!_pathSpawned || _pool == null)
+            return;
+
+        var motors = Object.FindObjectsByType<DuendeMotor>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (var i = 0; i < motors.Length; i++)
+        {
+            var motor = motors[i];
+            if (motor == null || !motor.IsPooledLive)
+                continue;
+
+            var health = motor.GetComponent<Health>();
+            if (health != null && health.IsAlive)
+                return;
+        }
+
+        DemoCompleteView.NotifyPathEnemiesCleared();
     }
 }

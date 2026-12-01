@@ -70,7 +70,7 @@ public sealed class ThirdPersonFollowCamera : MonoBehaviour
     /// </summary>
     void Update()
     {
-        if (HoldLook || GamePause.IsPaused || GameOverView.IsOpen)
+        if (HoldLook || GamePause.IsPaused || GameOverView.IsOpen || DemoCompleteView.IsOpen)
         {
             _yawDebt = 0f;
             _pitchDebt = 0f;

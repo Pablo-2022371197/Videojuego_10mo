@@ -2,12 +2,13 @@ using UnityEngine;
 using UnityEngine.Audio;
 
 /// <summary>
-/// Clips del núcleo de combate y UI. Instancia: <c>Assets/Data/SfxLibrary.asset</c>.
+/// Clips del núcleo de combate y UI. Instancia: <c>Assets/Resources/SfxLibrary.asset</c>.
 /// </summary>
 [CreateAssetMenu(fileName = "SfxLibrary", menuName = "Audio/SFX Library")]
 public sealed class SfxLibrary : ScriptableObject
 {
-    public const string DefaultAssetPath = "Assets/Data/SfxLibrary.asset";
+    public const string DefaultAssetPath = "Assets/Resources/SfxLibrary.asset";
+    public const string ResourcesName = "SfxLibrary";
 
     static SfxLibrary _cached;
 
@@ -49,6 +50,9 @@ public sealed class SfxLibrary : ScriptableObject
     [SerializeField] AudioClip uiClick;
     [SerializeField] AudioClip lockOn;
 
+    [Header("Music")]
+    [SerializeField] AudioClip combatMusic;
+
     public AudioMixer Mixer => mixer;
     public AudioMixerGroup SfxGroup => sfxGroup;
     public AudioMixerGroup ThunderGroup => thunderGroup != null ? thunderGroup : sfxGroup;
@@ -74,6 +78,7 @@ public sealed class SfxLibrary : ScriptableObject
     public AudioClip UiHover => uiHover;
     public AudioClip UiClick => uiClick;
     public AudioClip LockOn => lockOn;
+    public AudioClip CombatMusic => combatMusic;
 
     /// <summary>
     /// Trueno cercano o lejano al azar.
@@ -104,6 +109,10 @@ public sealed class SfxLibrary : ScriptableObject
 
     public static SfxLibrary LoadDefault()
     {
+        if (_cached != null)
+            return _cached;
+
+        _cached = Resources.Load<SfxLibrary>(ResourcesName);
         if (_cached != null)
             return _cached;
 

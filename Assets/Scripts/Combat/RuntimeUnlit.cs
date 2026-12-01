@@ -16,6 +16,8 @@ public static class RuntimeUnlit
             shader = Shader.Find("Unlit/Color");
         if (shader == null)
             shader = Shader.Find("Sprites/Default");
+        if (shader == null)
+            return null;
 
         var material = new Material(shader);
         if (material.HasProperty("_BaseColor"))
