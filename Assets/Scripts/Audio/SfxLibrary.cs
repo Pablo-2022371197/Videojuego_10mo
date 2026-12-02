@@ -101,6 +101,14 @@ public sealed class SfxLibrary : ScriptableObject
         LoadClip(thunderFar02);
     }
 
+    /// <summary>
+    /// Decodifica el loop de combate antes del primer <see cref="HurtMusic.PlayCombat"/>.
+    /// </summary>
+    public void PreloadCombatMusic()
+    {
+        LoadClip(combatMusic);
+    }
+
     static void LoadClip(AudioClip clip)
     {
         if (clip != null && clip.loadState != AudioDataLoadState.Loaded)

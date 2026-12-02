@@ -39,6 +39,8 @@ public sealed class BossAttack : MonoBehaviour
     const float HitRecoilSeconds = 0.18f;
     const float FarAttackRiseMeters = 5f;
     const float FarAttackDivePitchDegrees = 35f;
+    static readonly float FarAttackMaxTravel =
+        FarAttackRiseMeters / Mathf.Tan(FarAttackDivePitchDegrees * Mathf.Deg2Rad);
     const float SlamRiseMeters = 4f;
     const float CloseAttack03AnimLeadNormalized = 0.20f;
     const float HitboxRadiusScale = 2f;
@@ -349,9 +351,10 @@ public sealed class BossAttack : MonoBehaviour
 
         var toPlayer = _player.transform.position - transform.position;
         toPlayer.y = 0f;
-        var dist = toPlayer.magnitude;
+        var distSq = toPlayer.sqrMagnitude;
         var minRange = combatConfig.MaxCloseAttackRange;
-        if (dist <= minRange || dist > move.AttackRange)
+        var maxRange = move.AttackRange;
+        if (distSq <= minRange * minRange || distSq > maxRange * maxRange)
             return;
 
         BeginAttack(FarAttack01StateName, move);
@@ -408,24 +411,33 @@ public sealed class BossAttack : MonoBehaviour
             _arcRestY = transform.position.y;
         _arcStart.y = _arcRestY;
 
-        if (motor != null)
-            motor.SnapYawToPlayer();
-
-        CachePlayer();
-        var toPlayer = Vector3.forward;
-        if (_player != null)
+        Vector3 dir;
+        float playerDist;
+        if (motor != null && motor.TryGetFlatToPlayer(out var flat, out playerDist))
         {
-            toPlayer = _player.transform.position - transform.position;
-            toPlayer.y = 0f;
+            dir = flat * (1f / playerDist);
+            motor.SnapYawToDirection(dir);
+        }
+        else
+        {
+            dir = FlattenForward();
+            playerDist = 1f;
+            CachePlayer();
+            if (_player != null)
+            {
+                flat = _player.transform.position - transform.position;
+                flat.y = 0f;
+                if (flat.sqrMagnitude > 0.0001f)
+                {
+                    playerDist = flat.magnitude;
+                    dir = flat * (1f / playerDist);
+                }
+            }
+
+            motor?.SnapYawToDirection(dir);
         }
 
-        if (toPlayer.sqrMagnitude < 0.0001f)
-            toPlayer = FlattenForward();
-
-        var dir = toPlayer.normalized;
-        var playerDist = toPlayer.magnitude;
-        var maxTravel = FarAttackRiseMeters / Mathf.Tan(FarAttackDivePitchDegrees * Mathf.Deg2Rad);
-        var travel = Mathf.Min(playerDist, maxTravel);
+        var travel = Mathf.Min(playerDist, FarAttackMaxTravel);
         _arcLand = _arcStart + dir * travel;
         _arcLand.y = motor != null ? motor.SampleGroundY(_arcLand) : _arcRestY;
     }

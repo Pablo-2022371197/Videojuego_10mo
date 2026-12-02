@@ -61,7 +61,10 @@ public sealed class CombatSfx : MonoBehaviour
         _instance = this;
         _library = SfxLibrary.LoadDefault();
         if (_library != null)
+        {
             _library.PreloadThunder();
+            _library.PreloadCombatMusic();
+        }
         GameSettings.ApplyAudio();
         _pool = new ObjectPool<SfxEmitter>(CreateEmitter, OnGet, OnRelease, OnDestroyEmitter, true, DefaultCapacity, MaxPool);
     }

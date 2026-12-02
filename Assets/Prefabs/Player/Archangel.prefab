@@ -527,7 +527,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d2e4f6a1c3b5097e0a2d4f6b8c0e1a3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHealUse
-  healAmount: 40
+  healAmount: 50
   lockDuration: 0.5
   inputReader: {fileID: 0}
   health: {fileID: 0}

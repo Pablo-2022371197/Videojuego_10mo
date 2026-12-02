@@ -12,6 +12,9 @@ public static class RuntimeContent
         var library = SfxLibrary.LoadDefault();
         LoadingTips.LoadDefault();
         if (library != null)
+        {
+            library.PreloadCombatMusic();
             HurtMusic.AssignClip(library.CombatMusic, library.MusicGroup, library.Mixer);
+        }
     }
 }

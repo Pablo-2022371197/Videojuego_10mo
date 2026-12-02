@@ -10,7 +10,7 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerInputReader))]
 public sealed class PlayerHealUse : MonoBehaviour
 {
-    [SerializeField, Min(1)] int healAmount = 40;
+    [SerializeField, Min(1)] int healAmount = 50;
     [SerializeField, Min(0.05f)] float lockDuration = 0.3f;
 
     [SerializeField] PlayerInputReader inputReader;

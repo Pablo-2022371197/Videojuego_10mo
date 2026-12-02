@@ -26,19 +26,22 @@ public static class VolcanPlayerSpawn
         if (scene.name != VolcanSceneName)
             return;
         ApplyCombatFog();
+        var audio = SfxLibrary.LoadDefault();
+        audio?.PreloadCombatMusic();
+        CombatPointLightBudget.EnsureInScene();
         Apply();
         EnsureHealBreadcrumb();
     }
 
     /// <summary>
-    /// Niebla corta: el cráter se ve, los picos lejanos no entran al dibujarse.
+    /// Niebla suave con far clip 3600: cráter legible, rayos y horizonte visibles.
     /// </summary>
     static void ApplyCombatFog()
     {
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = new Color(0.22f, 0.16f, 0.14f);
-        RenderSettings.fogDensity = 0.0022f;
+        RenderSettings.fogDensity = 0.0009f;
     }
 
     /// <summary>True si hay marcador de jugador (cubo o <see cref="SpawnPoint"/>).</summary>

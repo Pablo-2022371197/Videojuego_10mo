@@ -87,6 +87,7 @@ public static class GraphicsQualityApplier
             camera.farClipPlane = GameSettings.GraphicsLockedFarClip;
             extra.antialiasing = ToAntialiasingMode(state.AntiAliasing);
             extra.antialiasingQuality = AntialiasingQuality.Medium;
+            extra.dithering = true;
         }
     }
 

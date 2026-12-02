@@ -1,14 +1,18 @@
 using UnityEngine;
 
 /// <summary>
-/// Directional naranja desde arriba. Intensidad 0.5, independiente de la luz de environment.
+/// Spot naranja local desde arriba del personaje. No ilumina el crater entero.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Light))]
 public sealed class CharacterTopLight : MonoBehaviour
 {
     const string ChildName = "TopLight";
-    const float Intensity = 0.5f;
+    const float HeightMeters = 6f;
+    const float IntensityCandela = 24f;
+    const float RangeMeters = 10f;
+    const float OuterAngle = 70f;
+    const float InnerAngle = 55f;
     static readonly Color Orange = new Color(1f, 0.54f, 0.3f);
 
     Light _light;
@@ -59,18 +63,20 @@ public sealed class CharacterTopLight : MonoBehaviour
                 AlmostZero(s.x) ? 1f : 1f / s.x,
                 AlmostZero(s.y) ? 1f : 1f / s.y,
                 AlmostZero(s.z) ? 1f : 1f / s.z);
-            transform.position = parent.position + Vector3.up * 6f;
+            transform.position = parent.position + parent.up * HeightMeters;
+            transform.rotation = Quaternion.LookRotation(-parent.up, parent.forward);
         }
-
-        transform.rotation = Quaternion.Euler(90f, 0f, 0f);
 
         if (_light == null)
             _light = GetComponent<Light>();
         if (_light == null)
             return;
 
-        _light.type = LightType.Directional;
-        _light.intensity = Intensity;
+        _light.type = LightType.Spot;
+        _light.intensity = IntensityCandela;
+        _light.range = RangeMeters;
+        _light.spotAngle = OuterAngle;
+        _light.innerSpotAngle = InnerAngle;
         _light.color = Orange;
         _light.shadows = LightShadows.None;
         _light.bounceIntensity = 0f;

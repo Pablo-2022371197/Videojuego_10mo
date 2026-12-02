@@ -74,7 +74,7 @@ public static class GameSettings
     const string GraphicsExtraShadowsKey = "settings.graphics.additionalLightShadows";
     const string GraphicsSsaoKey = "settings.graphics.ssao";
     const string GraphicsBudgetKey = "settings.graphics.frameBudget";
-    const int GraphicsBudgetVersion = 2;
+    const int GraphicsBudgetVersion = 4;
     const float NormalRenderScale = 1f;
     const string MasterVolumeKey = "settings.audio.master";
     const string MusicVolumeKey = "settings.audio.music";
@@ -113,10 +113,9 @@ public static class GameSettings
     public const float GraphicsNormalShadowDistance = GraphicsLockedShadowDistance;
 
     /// <summary>
-    /// Far clip del combate. Lo lejano se pierde en niebla para que un giro
-    /// no meta los 2.5 km del volcán en un solo frame.
+    /// Far clip del combate: rayos BK (~2,3 km) y cielo. Lejano suavizado con niebla.
     /// </summary>
-    public const float GraphicsLockedFarClip = 750f;
+    public const float GraphicsLockedFarClip = 3600f;
 
     /// <summary>Alias histórico; el far clip ya no es un rango.</summary>
     public const float GraphicsMinFarClip = GraphicsLockedFarClip;
@@ -276,15 +275,23 @@ public static class GameSettings
 
     /// <summary>
     /// Cambia el modo de pantalla y lo guarda.
+    /// En el navegador el canvas lo manda la página: solo pantalla completa, sin forzar resolución.
     /// </summary>
     public static void ApplyDisplay(int width, int height, bool fullscreen)
     {
         width = Mathf.Max(640, width);
         height = Mathf.Max(480, height);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Screen.fullScreen = fullscreen;
+        SaveDisplay(width, height, fullscreen);
+        DisplayApplied?.Invoke(width, height, fullscreen);
+        return;
+#else
         var mode = fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
         Screen.SetResolution(width, height, mode);
         SaveDisplay(width, height, fullscreen);
         DisplayApplied?.Invoke(width, height, fullscreen);
+#endif
     }
 
     /// <summary>
@@ -417,18 +424,23 @@ public static class GameSettings
         PlayerPrefs.Save();
     }
 
-    /// <summary>Tope de 60 fps. Las texturas quedan residentes para que un giro no las recargue.</summary>
+    /// <summary>Tope de 60 fps en PC. En WebGL Unity no lee el refresh: se deja -1.</summary>
     public static void ApplyFramePace()
     {
         QualitySettings.vSyncCount = 0;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Application.targetFrameRate = -1;
+#else
         Application.targetFrameRate = 60;
+#endif
         QualitySettings.lodBias = 1f;
         QualitySettings.streamingMipmapsActive = false;
     }
 
     /// <summary>
     /// La primera vez pasa el preset guardado al presupuesto de 60 fps.
-    /// Baja se queda como está. v2: Normal pasa a escala 100 %.
+    /// Baja se queda como está. v2: Normal pasa a escala 100 %. v3: far clip 3600 m.
+    /// v4: SSAO/SMAA en Normal, extra shadows off, 1 cascada + soft Low.
     /// </summary>
     static void MigrateFrameBudget()
     {
@@ -454,6 +466,29 @@ public static class GameSettings
                 == (int)GraphicsQualityPreset.Normal)
         {
             PlayerPrefs.SetFloat(GraphicsRenderScaleKey, NormalRenderScale);
+        }
+
+        if (version < 3)
+            PlayerPrefs.SetFloat(GraphicsFarClipKey, GraphicsLockedFarClip);
+
+        if (version < 4)
+        {
+            PlayerPrefs.SetInt(GraphicsExtraShadowsKey, 0);
+            var preset = (GraphicsQualityPreset)PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+            if (preset != GraphicsQualityPreset.Low)
+            {
+                PlayerPrefs.SetInt(GraphicsSsaoKey, 1);
+                PlayerPrefs.SetInt(GraphicsAntiAliasingKey, 2);
+                PlayerPrefs.SetInt(GraphicsCascadeKey, 1);
+                PlayerPrefs.SetInt(GraphicsSoftShadowsKey, 1);
+            }
+            else
+            {
+                PlayerPrefs.SetInt(GraphicsSsaoKey, 0);
+                PlayerPrefs.SetInt(GraphicsAntiAliasingKey, 0);
+                PlayerPrefs.SetInt(GraphicsCascadeKey, 1);
+                PlayerPrefs.SetInt(GraphicsSoftShadowsKey, 0);
+            }
         }
 
         PlayerPrefs.SetInt(GraphicsBudgetKey, GraphicsBudgetVersion);
@@ -559,7 +594,7 @@ public static class GameSettings
                 SoftShadows = false,
                 AntiAliasing = 0,
                 FarClip = GraphicsLockedFarClip,
-                AdditionalLightShadows = true,
+                AdditionalLightShadows = false,
                 Ssao = false,
             };
         }
@@ -569,12 +604,12 @@ public static class GameSettings
             Preset = GraphicsQualityPreset.Normal,
             RenderScale = NormalRenderScale,
             ShadowDistance = GraphicsLockedShadowDistance,
-            ShadowCascadeCount = 2,
+            ShadowCascadeCount = 1,
             SoftShadows = true,
-            AntiAliasing = 1,
+            AntiAliasing = 2,
             FarClip = GraphicsLockedFarClip,
-            AdditionalLightShadows = true,
-            Ssao = false,
+            AdditionalLightShadows = false,
+            Ssao = true,
         };
     }
 

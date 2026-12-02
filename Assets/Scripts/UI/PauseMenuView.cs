@@ -31,7 +31,7 @@ public sealed class PauseMenuView : MonoBehaviour
     public static PauseMenuView Instance { get; private set; }
 
     const string TipQuality =
-        "Normal apunta a 60 FPS: escala 100 %, FXAA y sin SSAO. Baja baja más la escala. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
+        "Normal apunta a 60 FPS: escala 100 %, SMAA y SSAO a media resolución. Baja baja más la escala y apaga SSAO. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
     const string TipAdvanced =
         "Palancas sueltas. Cualquier cambio deja la calidad en Personalizado y se aplica al momento.";
     const string TipRenderScale =
@@ -39,9 +39,9 @@ public sealed class PauseMenuView : MonoBehaviour
     const string TipAntiAliasing =
         "Quita dientes de sierra. Off es el más barato; FXAA cuesta poco; SMAA se ve más nítido y cuesta más.";
     const string TipExtraShadows =
-        "Sombras de luces puntuales (rayos, a resolución baja). Apagar da FPS; los destellos dejan de proyectar sombra.";
+        "Sombras de luces puntuales (rayos, etc.). Por defecto off: las luces de lava en Volcán no las usan. Encender es costoso en GPU.";
     const string TipSsao =
-        "Oscurece rincones. Pase de pantalla completa, muy caro; mejor apagado. Al iniciar o al cambiarlo el mundo se pone negro un momento; el menú y el HUD siguen visibles.";
+        "Oscurece rincones entre rocas y el suelo. En Normal va a media resolución para no matar FPS. Al iniciar o al cambiarlo el mundo se pone negro un momento; el menú y el HUD siguen visibles.";
 
     /// <summary>True si el panel de configuración está visible.</summary>
     public bool IsSettingsOpen { get; private set; }

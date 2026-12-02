@@ -132,10 +132,35 @@ public sealed class BossMotor : MonoBehaviour
     /// </summary>
     public void SnapYawToPlayer()
     {
-        if (!TryGetHorizontalToPlayer(out var toPlayer))
+        if (!TryGetFlatToPlayer(out var flat, out _))
             return;
 
-        var rotation = Quaternion.LookRotation(toPlayer, Vector3.up);
+        SnapYawToDirection(flat);
+    }
+
+    /// <summary>
+    /// Plano XZ hacia el jugador y distancia (un solo <c>sqrt</c>).
+    /// </summary>
+    public bool TryGetFlatToPlayer(out Vector3 flat, out float distance)
+    {
+        flat = Vector3.zero;
+        distance = 0f;
+        if (!TryGetHorizontalToPlayer(out flat))
+            return false;
+
+        distance = flat.magnitude;
+        return distance > 0.0001f;
+    }
+
+    /// <summary>
+    /// Gira la raíz al forward plano ya normalizado.
+    /// </summary>
+    public void SnapYawToDirection(Vector3 flatNormalized)
+    {
+        if (flatNormalized.sqrMagnitude < 0.0001f)
+            return;
+
+        var rotation = Quaternion.LookRotation(flatNormalized, Vector3.up);
         transform.rotation = rotation;
         if (_body != null)
             _body.rotation = rotation;

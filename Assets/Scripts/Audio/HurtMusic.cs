@@ -78,6 +78,8 @@ public sealed class HurtMusic : MonoBehaviour
             _source.clip = _pendingClip;
         else if (library != null)
             _source.clip = library.CombatMusic;
+        if (_source.clip != null && _source.clip.loadState != AudioDataLoadState.Loaded)
+            _source.clip.LoadAudioData();
         if (_pendingGroup != null)
             _source.outputAudioMixerGroup = _pendingGroup;
         else if (library != null)
@@ -275,5 +277,7 @@ public sealed class HurtMusic : MonoBehaviour
             _instance._source.outputAudioMixerGroup = musicGroup;
         if (mixer != null)
             _instance._mixer = mixer;
+        if (clip != null && clip.loadState != AudioDataLoadState.Loaded)
+            clip.LoadAudioData();
     }
 }
