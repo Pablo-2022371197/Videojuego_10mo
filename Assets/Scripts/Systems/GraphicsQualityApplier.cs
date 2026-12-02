@@ -35,6 +35,7 @@ public static class GraphicsQualityApplier
         urp.renderScale = state.RenderScale;
         urp.shadowDistance = GameSettings.GraphicsLockedShadowDistance;
         urp.shadowCascadeCount = Mathf.Clamp(state.ShadowCascadeCount, 1, 4);
+        urp.mainLightShadowmapResolution = state.ShadowCascadeCount >= 2 ? 2048 : 1024;
         SetInternalPipelineBool(urp, "supportsAdditionalLightShadows", state.AdditionalLightShadows);
         SetInternalPipelineBool(urp, "supportsSoftShadows", state.SoftShadows);
         ApplySsao(urp, state.Ssao);

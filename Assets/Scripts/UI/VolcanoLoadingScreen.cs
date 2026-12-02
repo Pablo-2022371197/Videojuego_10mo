@@ -140,8 +140,8 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
     }
 
     /// <summary>
-    /// Primero la barra. Luego tres segundos en negro para que el volcán se asiente,
-    /// y después el trailer. La cámara queda detrás del ángel al soltar el control.
+    /// Primero la barra y el volcán. Negro para asentar. Luego el trailer.
+    /// Al saltar o terminar, el negro tapa el tirón del primer fotograma.
     /// </summary>
     public void BeginWithTrailer(string sceneName)
     {
@@ -161,13 +161,7 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
     {
         var videoDone = false;
         var warmDone = false;
-        var intro = IntroTrailer.Begin(() =>
-        {
-            videoDone = true;
-            var cover = GetComponent<Canvas>();
-            if (!warmDone && cover != null)
-                cover.enabled = true;
-        });
+        var intro = IntroTrailer.Begin(() => videoDone = true);
 
         yield return LoadUntilReady(sceneName);
 
@@ -200,12 +194,13 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
         if (canvas != null && !videoDone)
             canvas.enabled = false;
 
-        while (!videoDone || !warmDone)
-        {
-            if (videoDone && !warmDone && canvas != null && !canvas.enabled)
-                canvas.enabled = true;
+        while (!videoDone)
             yield return null;
-        }
+
+        while (!warmDone)
+            yield return null;
+
+        yield return SettleAfterVideo();
 
         var gameplayCam = FindFirstObjectByType<ThirdPersonFollowCamera>();
         if (gameplayCam != null)
@@ -213,12 +208,31 @@ public sealed class VolcanoLoadingScreen : MonoBehaviour
         var risen = FindFirstObjectByType<PlayerDeath>();
         if (risen != null)
             risen.PlayRiseFromKnees();
+        if (intro != null)
+            intro.Dismiss();
         ThirdPersonFollowCamera.HoldLook = false;
         if (GamePause.Instance != null)
             GamePause.Instance.RestoreGameplayInput();
         RestoreGameplayAudio();
         IsCovering = false;
         Destroy(gameObject);
+    }
+
+    /// <summary>
+    /// El mundo ya volvió a dibujar detrás del negro: deja pasar el hitch
+    /// de sombras y SSAO antes de mostrar el juego.
+    /// </summary>
+    System.Collections.IEnumerator SettleAfterVideo()
+    {
+        for (var i = 0; i < 12; i++)
+            yield return new WaitForEndOfFrame();
+
+        var hold = 0f;
+        while (hold < 0.4f)
+        {
+            hold += Time.unscaledDeltaTime;
+            yield return null;
+        }
     }
 
     System.Collections.IEnumerator LoadUntilReady(string sceneName)

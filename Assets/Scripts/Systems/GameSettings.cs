@@ -74,7 +74,7 @@ public static class GameSettings
     const string GraphicsExtraShadowsKey = "settings.graphics.additionalLightShadows";
     const string GraphicsSsaoKey = "settings.graphics.ssao";
     const string GraphicsBudgetKey = "settings.graphics.frameBudget";
-    const int GraphicsBudgetVersion = 4;
+    const int GraphicsBudgetVersion = 5;
     const float NormalRenderScale = 1f;
     const string MasterVolumeKey = "settings.audio.master";
     const string MusicVolumeKey = "settings.audio.music";
@@ -441,6 +441,7 @@ public static class GameSettings
     /// La primera vez pasa el preset guardado al presupuesto de 60 fps.
     /// Baja se queda como está. v2: Normal pasa a escala 100 %. v3: far clip 3600 m.
     /// v4: SSAO/SMAA en Normal, extra shadows off, 1 cascada + soft Low.
+    /// v5: Normal con 2 cascadas y sombras duras (más nitidez, menos artefactos en personaje).
     /// </summary>
     static void MigrateFrameBudget()
     {
@@ -487,6 +488,16 @@ public static class GameSettings
                 PlayerPrefs.SetInt(GraphicsSsaoKey, 0);
                 PlayerPrefs.SetInt(GraphicsAntiAliasingKey, 0);
                 PlayerPrefs.SetInt(GraphicsCascadeKey, 1);
+                PlayerPrefs.SetInt(GraphicsSoftShadowsKey, 0);
+            }
+        }
+
+        if (version < 5)
+        {
+            var preset = (GraphicsQualityPreset)PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+            if (preset != GraphicsQualityPreset.Low)
+            {
+                PlayerPrefs.SetInt(GraphicsCascadeKey, 2);
                 PlayerPrefs.SetInt(GraphicsSoftShadowsKey, 0);
             }
         }
@@ -604,8 +615,8 @@ public static class GameSettings
             Preset = GraphicsQualityPreset.Normal,
             RenderScale = NormalRenderScale,
             ShadowDistance = GraphicsLockedShadowDistance,
-            ShadowCascadeCount = 1,
-            SoftShadows = true,
+            ShadowCascadeCount = 2,
+            SoftShadows = false,
             AntiAliasing = 2,
             FarClip = GraphicsLockedFarClip,
             AdditionalLightShadows = false,

@@ -6,15 +6,17 @@ using UnityEngine.UI;
 using UnityEngine.Video;
 
 /// <summary>
-/// Trailer a pantalla completa. Se prepara tapado y solo aparece cuando ya hay imagen.
+/// Trailer en el viewport del juego (resolución elegida). Letterbox 16:9 solo si la ventana no es 16:9.
 /// </summary>
 public sealed class IntroTrailer : MonoBehaviour
 {
     const float HoldSeconds = 0.8f;
+    const float SixteenByNineTolerance = 0.04f;
 
     Canvas _canvas;
     Image _black;
     RawImage _videoImage;
+    AspectRatioFitter _videoAspect;
     Text _skip;
     VideoPlayer _player;
     AudioSource _audio;
@@ -26,6 +28,8 @@ public sealed class IntroTrailer : MonoBehaviour
     bool _finished;
     bool _prepareRequested;
     float _hold;
+    float _timeScaleBeforePlay = 1f;
+    readonly System.Collections.Generic.List<Camera> _pausedCameras = new System.Collections.Generic.List<Camera>(8);
 
     public bool Finished => _finished;
 
@@ -115,6 +119,7 @@ public sealed class IntroTrailer : MonoBehaviour
             yield return null;
         }
 
+        PauseWorldForVideo();
         _playing = true;
         _player.Play();
         if (_audio != null)
@@ -145,9 +150,11 @@ public sealed class IntroTrailer : MonoBehaviour
         if (!TryResolveTrailerPath(out var path))
             return false;
 
-        _rt = new RenderTexture(1920, 1080, 0);
+        var viewport = GetViewportSize();
+        _rt = new RenderTexture(viewport.x, viewport.y, 0);
         _rt.Create();
         _videoImage.texture = _rt;
+        ApplyVideoLayout(viewport);
 
         _audio = gameObject.AddComponent<AudioSource>();
         _audio.playOnAwake = false;
@@ -169,6 +176,8 @@ public sealed class IntroTrailer : MonoBehaviour
         _player.SetTargetAudioSource(0, _audio);
         _player.isLooping = false;
         _player.skipOnDrop = true;
+        _player.playbackSpeed = 1f;
+        _player.timeUpdateMode = VideoTimeUpdateMode.DSPTime;
         _player.loopPointReached += _ => _playing = false;
         _player.errorReceived += (_, __) => _playing = false;
         _player.Prepare();
@@ -250,16 +259,66 @@ public sealed class IntroTrailer : MonoBehaviour
         _finished = true;
         _playing = false;
         _skipArmed = false;
+        if (_player != null)
+            _player.Stop();
+        CoverBlack();
+        ResumeWorldAfterVideo();
+        _onFinished?.Invoke();
+    }
 
+    /// <summary>
+    /// Quita el negro cuando el primer fotograma de juego ya pasó detrás.
+    /// </summary>
+    public void Dismiss()
+    {
         if (_rt != null)
         {
             _rt.Release();
             Destroy(_rt);
+            _rt = null;
         }
 
-        var cb = _onFinished;
         Destroy(gameObject);
-        cb?.Invoke();
+    }
+
+    void CoverBlack()
+    {
+        if (_canvas != null)
+            _canvas.enabled = true;
+        if (_videoImage != null)
+            _videoImage.enabled = false;
+        if (_skip != null)
+            _skip.enabled = false;
+        SetBlack(1f);
+    }
+
+    void PauseWorldForVideo()
+    {
+        _timeScaleBeforePlay = Time.timeScale > 0.01f ? Time.timeScale : 1f;
+        Time.timeScale = 0f;
+        _pausedCameras.Clear();
+        var cameras = Camera.allCameras;
+        for (var i = 0; i < cameras.Length; i++)
+        {
+            var camera = cameras[i];
+            if (camera == null || !camera.enabled || camera.cameraType != CameraType.Game)
+                continue;
+            camera.enabled = false;
+            _pausedCameras.Add(camera);
+        }
+    }
+
+    void ResumeWorldAfterVideo()
+    {
+        for (var i = 0; i < _pausedCameras.Count; i++)
+        {
+            if (_pausedCameras[i] != null)
+                _pausedCameras[i].enabled = true;
+        }
+
+        _pausedCameras.Clear();
+        if (Time.timeScale < 0.01f)
+            Time.timeScale = _timeScaleBeforePlay > 0.01f ? _timeScaleBeforePlay : 1f;
     }
 
     void BuildCanvas()
@@ -267,9 +326,10 @@ public sealed class IntroTrailer : MonoBehaviour
         _canvas = gameObject.AddComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 8500;
+        var viewport = GetViewportSize();
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.referenceResolution = new Vector2(viewport.x, viewport.y);
         scaler.matchWidthOrHeight = 0.5f;
         gameObject.AddComponent<GraphicRaycaster>();
 
@@ -306,16 +366,62 @@ public sealed class IntroTrailer : MonoBehaviour
         var raw = go.AddComponent<RawImage>();
         raw.color = Color.white;
         raw.raycastTarget = false;
-        var rect = raw.rectTransform;
+        Stretch(raw.rectTransform);
+        return raw;
+    }
+
+    static Vector2Int GetViewportSize()
+    {
+        var width = GameSettings.HasSavedDisplay ? GameSettings.SavedWidth : Screen.width;
+        var height = GameSettings.HasSavedDisplay ? GameSettings.SavedHeight : Screen.height;
+        width = Mathf.Max(640, width);
+        height = Mathf.Max(480, height);
+        return new Vector2Int(width, height);
+    }
+
+    static bool IsApproximatelySixteenByNine(int width, int height)
+    {
+        if (height <= 0)
+            return true;
+        var aspect = width / (float)height;
+        return Mathf.Abs(aspect - (16f / 9f)) < SixteenByNineTolerance;
+    }
+
+    /// <summary>
+    /// En 16:9 el video ocupa todo el viewport; en cuadrado u otro ratio, letterbox.
+    /// </summary>
+    void ApplyVideoLayout(Vector2Int viewport)
+    {
+        if (_videoImage == null)
+            return;
+
+        var scaler = GetComponent<CanvasScaler>();
+        if (scaler != null)
+            scaler.referenceResolution = new Vector2(viewport.x, viewport.y);
+
+        var rect = _videoImage.rectTransform;
+        if (IsApproximatelySixteenByNine(viewport.x, viewport.y))
+        {
+            if (_videoAspect != null)
+            {
+                Destroy(_videoAspect);
+                _videoAspect = null;
+            }
+
+            Stretch(rect);
+            return;
+        }
+
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = Vector2.zero;
         rect.sizeDelta = Vector2.zero;
-        var fitter = go.AddComponent<AspectRatioFitter>();
-        fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-        fitter.aspectRatio = 16f / 9f;
-        return raw;
+        if (_videoAspect == null)
+            _videoAspect = _videoImage.gameObject.AddComponent<AspectRatioFitter>();
+        _videoAspect.enabled = true;
+        _videoAspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        _videoAspect.aspectRatio = 16f / 9f;
     }
 
     Image CreateImage(string name, Color color)

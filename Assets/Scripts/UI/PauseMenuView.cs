@@ -31,7 +31,7 @@ public sealed class PauseMenuView : MonoBehaviour
     public static PauseMenuView Instance { get; private set; }
 
     const string TipQuality =
-        "Normal apunta a 60 FPS: escala 100 %, SMAA y SSAO a media resolución. Baja baja más la escala y apaga SSAO. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
+        "Normal apunta a 60 FPS: escala 100 %, SMAA, SSAO a media resolución y sombras del sol en 2 cascadas (más nítidas cerca del personaje). Baja baja más la escala y apaga SSAO. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
     const string TipAdvanced =
         "Palancas sueltas. Cualquier cambio deja la calidad en Personalizado y se aplica al momento.";
     const string TipRenderScale =
