@@ -441,7 +441,7 @@ public sealed class MainMenuView : MonoBehaviour
     }
 
     /// <summary>
-    /// Carga la partida en el volcán, con el arcángel y el jefe que ya están en esa escena.
+    /// Carga la partida en el volcán, con trailer. En WebGL el mapa va en baja.
     /// </summary>
     void EnterGame()
     {

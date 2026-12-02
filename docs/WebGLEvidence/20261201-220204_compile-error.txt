@@ -1,0 +1,7 @@
+﻿FAILED
+time=2026-12-01T22:02:04.9633629-06:00
+error=CS0029 PlayerSettings.WebGL.debugSymbols cannot convert WebGLDebugSymbolMode to bool
+file=Assets/Scripts/Editor/WebGLPlayerBuild.cs(226)
+fix=use PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Off
+
+This was captured before switching platform. The script did not compile, so the WebGL build had not started yet.

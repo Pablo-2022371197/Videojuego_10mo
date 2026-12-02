@@ -1,0 +1,9 @@
+OK
+time=2026-12-01T22:03:01.6879129-06:00
+target=StandaloneWindows64
+unity=6000.3.22f1
+output=C:\Users\Palot\LaMaldicionDelAngelWeb
+
+Cambiando plataforma a WebGL. Unity recarga el dominio; el build sigue solo.
+
+--- editor log ---

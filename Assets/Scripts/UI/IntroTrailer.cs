@@ -177,12 +177,18 @@ public sealed class IntroTrailer : MonoBehaviour
 
     static bool TryResolveTrailerPath(out string path)
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // En el navegador StreamingAssets es una URL; File.Exists no aplica.
+        path = Application.streamingAssetsPath + "/Video/TRAILER%20ANGEL.mp4";
+        return !string.IsNullOrEmpty(Application.streamingAssetsPath);
+#else
         path = Path.Combine(Application.streamingAssetsPath, "Video", "TRAILER ANGEL.mp4");
         if (File.Exists(path))
             return true;
 
         path = Path.Combine(Application.dataPath, "Video", "TRAILER ANGEL.mp4");
         return File.Exists(path);
+#endif
     }
 
     /// <summary>Empieza a decodificar el video. La carga del mapa ya terminó.</summary>

@@ -276,15 +276,23 @@ public static class GameSettings
 
     /// <summary>
     /// Cambia el modo de pantalla y lo guarda.
+    /// En el navegador el canvas lo manda la página: solo pantalla completa, sin forzar resolución.
     /// </summary>
     public static void ApplyDisplay(int width, int height, bool fullscreen)
     {
         width = Mathf.Max(640, width);
         height = Mathf.Max(480, height);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Screen.fullScreen = fullscreen;
+        SaveDisplay(width, height, fullscreen);
+        DisplayApplied?.Invoke(width, height, fullscreen);
+        return;
+#else
         var mode = fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
         Screen.SetResolution(width, height, mode);
         SaveDisplay(width, height, fullscreen);
         DisplayApplied?.Invoke(width, height, fullscreen);
+#endif
     }
 
     /// <summary>
@@ -417,11 +425,15 @@ public static class GameSettings
         PlayerPrefs.Save();
     }
 
-    /// <summary>Tope de 60 fps. Las texturas quedan residentes para que un giro no las recargue.</summary>
+    /// <summary>Tope de 60 fps en PC. En WebGL Unity no lee el refresh: se deja -1.</summary>
     public static void ApplyFramePace()
     {
         QualitySettings.vSyncCount = 0;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Application.targetFrameRate = -1;
+#else
         Application.targetFrameRate = 60;
+#endif
         QualitySettings.lodBias = 1f;
         QualitySettings.streamingMipmapsActive = false;
     }

@@ -1,0 +1,9 @@
+﻿OK
+time=2026-12-01T23:28:45.8289006-06:00
+result=Build Successful: BK shaders target 3.5 (WebGL2) + volcano textures 1024
+sizeOnDisk=361.7 MB
+unityPlayLimit=1.0 GB
+overUnityPlayLimit=False
+seconds=669
+fix=Rocks/trees were magenta because BK/Standard Layered, Impostor, Vegetation used #pragma target 4.5 which errors on GLES3/WebGL2
+zip=C:\Users\Palot\LaMaldicionDelAngelWeb.zip
