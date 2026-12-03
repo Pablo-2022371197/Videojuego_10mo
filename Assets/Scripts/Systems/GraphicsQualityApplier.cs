@@ -35,7 +35,7 @@ public static class GraphicsQualityApplier
         urp.renderScale = state.RenderScale;
         urp.shadowDistance = GameSettings.GraphicsLockedShadowDistance;
         urp.shadowCascadeCount = Mathf.Clamp(state.ShadowCascadeCount, 1, 4);
-        urp.mainLightShadowmapResolution = state.ShadowCascadeCount >= 2 ? 2048 : 1024;
+        urp.mainLightShadowmapResolution = GameSettings.SanitizeMainLightShadowResolution(state.MainLightShadowmapResolution);
         SetInternalPipelineBool(urp, "supportsAdditionalLightShadows", state.AdditionalLightShadows);
         SetInternalPipelineBool(urp, "supportsSoftShadows", state.SoftShadows);
         ApplySsao(urp, state.Ssao);
@@ -259,6 +259,7 @@ public static class GraphicsQualityApplier
         snapshot.RenderScale = urp.renderScale;
         snapshot.ShadowDistance = urp.shadowDistance;
         snapshot.ShadowCascadeCount = urp.shadowCascadeCount;
+        snapshot.MainLightShadowmapResolution = urp.mainLightShadowmapResolution;
         snapshot.AdditionalLightShadows = urp.supportsAdditionalLightShadows;
         snapshot.SoftShadows = urp.supportsSoftShadows;
         snapshot.SsaoFeatures = new List<ScriptableRendererFeature>();
@@ -297,6 +298,7 @@ public static class GraphicsQualityApplier
         snapshot.Urp.renderScale = snapshot.RenderScale;
         snapshot.Urp.shadowDistance = snapshot.ShadowDistance;
         snapshot.Urp.shadowCascadeCount = snapshot.ShadowCascadeCount;
+        snapshot.Urp.mainLightShadowmapResolution = snapshot.MainLightShadowmapResolution;
         SetInternalPipelineBool(snapshot.Urp, "supportsAdditionalLightShadows", snapshot.AdditionalLightShadows);
         SetInternalPipelineBool(snapshot.Urp, "supportsSoftShadows", snapshot.SoftShadows);
 
@@ -337,6 +339,9 @@ public struct GraphicsPipelineSnapshot
 
     /// <summary>Cascadas originales.</summary>
     public int ShadowCascadeCount;
+
+    /// <summary>Resolución del mapa de sombras de la luz principal al cachear.</summary>
+    public int MainLightShadowmapResolution;
 
     /// <summary>Sombras de luces extra originales.</summary>
     public bool AdditionalLightShadows;

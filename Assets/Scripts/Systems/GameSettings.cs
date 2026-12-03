@@ -51,6 +51,9 @@ public struct GraphicsSettingsState
 
     /// <summary>SSAO con intensidad &gt; 0. La feature del renderer se deja activa.</summary>
     public bool Ssao;
+
+    /// <summary>Resolución del mapa de sombras de la luz principal (1024, 4096 u 8192).</summary>
+    public int MainLightShadowmapResolution;
 }
 
 /// <summary>
@@ -73,8 +76,9 @@ public static class GameSettings
     const string GraphicsFarClipKey = "settings.graphics.farClip";
     const string GraphicsExtraShadowsKey = "settings.graphics.additionalLightShadows";
     const string GraphicsSsaoKey = "settings.graphics.ssao";
+    const string GraphicsMainLightShadowResKey = "settings.graphics.mainLightShadowResolution";
     const string GraphicsBudgetKey = "settings.graphics.frameBudget";
-    const int GraphicsBudgetVersion = 5;
+    const int GraphicsBudgetVersion = 6;
     const float NormalRenderScale = 1f;
     const string MasterVolumeKey = "settings.audio.master";
     const string MusicVolumeKey = "settings.audio.music";
@@ -111,6 +115,18 @@ public static class GameSettings
 
     /// <summary>Alias histórico; Normal usa la distancia bloqueada.</summary>
     public const float GraphicsNormalShadowDistance = GraphicsLockedShadowDistance;
+
+    /// <summary>Mapa de sombras de la luz principal en preset Normal (2 cascadas).</summary>
+    public const int GraphicsNormalMainLightShadowResolution = 4096;
+
+    /// <summary>Mapa de sombras en preset Baja (1 cascada).</summary>
+    public const int GraphicsLowMainLightShadowResolution = 1024;
+
+    /// <summary>Tier máximo del menú avanzado de calidad de sombras.</summary>
+    public const int GraphicsMaxMainLightShadowResolution = 8192;
+
+    /// <summary>Opciones del desplegable de sombras del sol, en orden Baja → Máxima.</summary>
+    public static readonly int[] MainLightShadowResolutionTiers = { 1024, 4096, 8192 };
 
     /// <summary>
     /// Far clip del combate: rayos BK (~2,3 km) y cielo. Lejano suavizado con niebla.
@@ -442,6 +458,7 @@ public static class GameSettings
     /// Baja se queda como está. v2: Normal pasa a escala 100 %. v3: far clip 3600 m.
     /// v4: SSAO/SMAA en Normal, extra shadows off, 1 cascada + soft Low.
     /// v5: Normal con 2 cascadas y sombras duras (más nitidez, menos artefactos en personaje).
+    /// v6: resolución del mapa de sombras del sol en PlayerPrefs (1024 / 4096 / 8192).
     /// </summary>
     static void MigrateFrameBudget()
     {
@@ -502,6 +519,16 @@ public static class GameSettings
             }
         }
 
+        if (version < 6 && !PlayerPrefs.HasKey(GraphicsMainLightShadowResKey))
+        {
+            var preset = (GraphicsQualityPreset)PlayerPrefs.GetInt(GraphicsPresetKey, (int)GraphicsQualityPreset.Normal);
+            var cascades = PlayerPrefs.GetInt(GraphicsCascadeKey, preset == GraphicsQualityPreset.Low ? 1 : 2);
+            var resolution = preset == GraphicsQualityPreset.Low || cascades < 2
+                ? GraphicsLowMainLightShadowResolution
+                : GraphicsNormalMainLightShadowResolution;
+            PlayerPrefs.SetInt(GraphicsMainLightShadowResKey, resolution);
+        }
+
         PlayerPrefs.SetInt(GraphicsBudgetKey, GraphicsBudgetVersion);
         PlayerPrefs.Save();
     }
@@ -532,6 +559,9 @@ public static class GameSettings
             FarClip = GraphicsLockedFarClip,
             AdditionalLightShadows = PlayerPrefs.GetInt(GraphicsExtraShadowsKey, defaults.AdditionalLightShadows ? 1 : 0) != 0,
             Ssao = PlayerPrefs.GetInt(GraphicsSsaoKey, defaults.Ssao ? 1 : 0) != 0,
+            MainLightShadowmapResolution = PlayerPrefs.GetInt(
+                GraphicsMainLightShadowResKey,
+                defaults.MainLightShadowmapResolution),
         };
     }
 
@@ -550,6 +580,7 @@ public static class GameSettings
         PlayerPrefs.SetFloat(GraphicsFarClipKey, state.FarClip);
         PlayerPrefs.SetInt(GraphicsExtraShadowsKey, state.AdditionalLightShadows ? 1 : 0);
         PlayerPrefs.SetInt(GraphicsSsaoKey, state.Ssao ? 1 : 0);
+        PlayerPrefs.SetInt(GraphicsMainLightShadowResKey, state.MainLightShadowmapResolution);
         PlayerPrefs.Save();
     }
 
@@ -607,6 +638,7 @@ public static class GameSettings
                 FarClip = GraphicsLockedFarClip,
                 AdditionalLightShadows = false,
                 Ssao = false,
+                MainLightShadowmapResolution = GraphicsLowMainLightShadowResolution,
             };
         }
 
@@ -621,11 +653,50 @@ public static class GameSettings
             FarClip = GraphicsLockedFarClip,
             AdditionalLightShadows = false,
             Ssao = true,
+            MainLightShadowmapResolution = GraphicsNormalMainLightShadowResolution,
         };
     }
 
+    /// <summary>Índice 0 = Baja, 1 = Media, 2 = Máxima.</summary>
+    public static int ShadowResolutionTierIndex(int resolution)
+    {
+        resolution = SanitizeMainLightShadowResolution(resolution);
+        for (var i = 0; i < MainLightShadowResolutionTiers.Length; i++)
+        {
+            if (MainLightShadowResolutionTiers[i] == resolution)
+                return i;
+        }
+
+        return 1;
+    }
+
+    /// <summary>Resolución del tier del desplegable (0–2).</summary>
+    public static int ShadowResolutionFromTierIndex(int index)
+    {
+        index = Mathf.Clamp(index, 0, MainLightShadowResolutionTiers.Length - 1);
+        return MainLightShadowResolutionTiers[index];
+    }
+
+    /// <summary>Ajusta al tier permitido más cercano.</summary>
+    public static int SanitizeMainLightShadowResolution(int value)
+    {
+        var best = MainLightShadowResolutionTiers[0];
+        var bestDist = int.MaxValue;
+        for (var i = 0; i < MainLightShadowResolutionTiers.Length; i++)
+        {
+            var tier = MainLightShadowResolutionTiers[i];
+            var dist = Mathf.Abs(tier - value);
+            if (dist >= bestDist)
+                continue;
+            bestDist = dist;
+            best = tier;
+        }
+
+        return best;
+    }
+
     /// <summary>
-    /// True si las palancas del menú coinciden con Baja o Normal (ignora cascadas).
+    /// True si las palancas del menú coinciden con Baja o Normal (ignora cascadas y soft).
     /// </summary>
     public static bool MatchesNamedPreset(GraphicsSettingsState state, GraphicsQualityPreset preset)
     {
@@ -636,7 +707,8 @@ public static class GameSettings
         return Approximately(state.RenderScale, expected.RenderScale)
             && state.AntiAliasing == expected.AntiAliasing
             && state.AdditionalLightShadows == expected.AdditionalLightShadows
-            && state.Ssao == expected.Ssao;
+            && state.Ssao == expected.Ssao
+            && state.MainLightShadowmapResolution == expected.MainLightShadowmapResolution;
     }
 
     /// <summary>
@@ -651,6 +723,7 @@ public static class GameSettings
             state.Preset = GraphicsQualityPreset.Low;
             state.ShadowCascadeCount = low.ShadowCascadeCount;
             state.SoftShadows = low.SoftShadows;
+            state.MainLightShadowmapResolution = low.MainLightShadowmapResolution;
             return state;
         }
 
@@ -660,6 +733,7 @@ public static class GameSettings
             state.Preset = GraphicsQualityPreset.Normal;
             state.ShadowCascadeCount = normal.ShadowCascadeCount;
             state.SoftShadows = normal.SoftShadows;
+            state.MainLightShadowmapResolution = normal.MainLightShadowmapResolution;
             return state;
         }
 
@@ -674,6 +748,7 @@ public static class GameSettings
         state.ShadowCascadeCount = Mathf.Clamp(state.ShadowCascadeCount, 1, 4);
         state.AntiAliasing = Mathf.Clamp(state.AntiAliasing, 0, 2);
         state.FarClip = GraphicsLockedFarClip;
+        state.MainLightShadowmapResolution = SanitizeMainLightShadowResolution(state.MainLightShadowmapResolution);
         return state;
     }
 

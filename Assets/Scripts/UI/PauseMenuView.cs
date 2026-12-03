@@ -31,13 +31,15 @@ public sealed class PauseMenuView : MonoBehaviour
     public static PauseMenuView Instance { get; private set; }
 
     const string TipQuality =
-        "Normal apunta a 60 FPS: escala 100 %, SMAA, SSAO a media resolución y sombras del sol en 2 cascadas (más nítidas cerca del personaje). Baja baja más la escala y apaga SSAO. Las sombras dinámicas siempre cubren 50 m al frente. Personalizado aparece si cambias una opción avanzada.";
+        "Normal apunta a 60 FPS: escala 100 %, SMAA, SSAO a media resolución y sombras del sol en Media (4096) con 2 cascadas. Baja baja más la escala y apaga SSAO. La calidad del mapa de sombras se ajusta en avanzadas. Las sombras dinámicas siempre cubren 50 m al frente.";
     const string TipAdvanced =
         "Palancas sueltas. Cualquier cambio deja la calidad en Personalizado y se aplica al momento.";
     const string TipRenderScale =
         "Resolución interna (no el tamaño de la ventana). Bajarla es lo que más FPS da en gráficos integrados; la imagen se ve un poco más pixelada.";
     const string TipAntiAliasing =
         "Quita dientes de sierra. Off es el más barato; FXAA cuesta poco; SMAA se ve más nítido y cuesta más.";
+    const string TipShadowQuality =
+        "Tamaño del mapa de sombras del sol. Media o Máxima usan 2 cascadas (más definición cerca del personaje). Máxima (8192) es la opción más costosa en GPU.";
     const string TipExtraShadows =
         "Sombras de luces puntuales (rayos, etc.). Por defecto off: las luces de lava en Volcán no las usan. Encender es costoso en GPU.";
     const string TipSsao =
@@ -69,6 +71,7 @@ public sealed class PauseMenuView : MonoBehaviour
     Slider _renderScaleSlider;
     Text _renderScaleValueLabel;
     Dropdown _antiAliasingDropdown;
+    Dropdown _shadowQualityDropdown;
     Toggle _extraShadowsToggle;
     Toggle _ssaoToggle;
     GameObject _tooltipPanel;
@@ -838,6 +841,19 @@ public sealed class PauseMenuView : MonoBehaviour
         _antiAliasingDropdown.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
         AttachGraphicsTooltip(_antiAliasingDropdown.gameObject, TipAntiAliasing);
 
+        var shadowLabel = CreateLabel(content.transform, "Calidad de sombras", 18, FontStyle.Normal);
+        AttachGraphicsTooltip(shadowLabel.gameObject, TipShadowQuality);
+        _shadowQualityDropdown = CreateDropdown(content.transform, "ShadowQualityDropdown");
+        _shadowQualityDropdown.ClearOptions();
+        _shadowQualityDropdown.AddOptions(new List<string>
+        {
+            "Baja (1024)",
+            "Media (4096)",
+            "Máxima (8192)"
+        });
+        _shadowQualityDropdown.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
+        AttachGraphicsTooltip(_shadowQualityDropdown.gameObject, TipShadowQuality);
+
         _extraShadowsToggle = CreateLabeledToggle(content.transform, "Sombras de luces extra");
         _extraShadowsToggle.onValueChanged.AddListener(_ => OnAdvancedGraphicsChanged());
         AttachGraphicsTooltip(_extraShadowsToggle.transform.parent.gameObject, TipExtraShadows);
@@ -972,6 +988,13 @@ public sealed class PauseMenuView : MonoBehaviour
             _extraShadowsToggle.SetIsOnWithoutNotify(state.AdditionalLightShadows);
         if (_ssaoToggle != null)
             _ssaoToggle.SetIsOnWithoutNotify(state.Ssao);
+        if (_shadowQualityDropdown != null)
+        {
+            _shadowQualityDropdown.SetValueWithoutNotify(
+                GameSettings.ShadowResolutionTierIndex(state.MainLightShadowmapResolution));
+            _shadowQualityDropdown.RefreshShownValue();
+        }
+
         RefreshAdvancedValueLabels();
         _ignoreGraphicsUi = false;
     }
@@ -1015,6 +1038,13 @@ public sealed class PauseMenuView : MonoBehaviour
         var state = ReadAdvancedGraphicsControls();
         state.ShadowCascadeCount = current.ShadowCascadeCount;
         state.SoftShadows = current.SoftShadows;
+        var shadowTier = _shadowQualityDropdown != null ? _shadowQualityDropdown.value : 0;
+        if (shadowTier >= 1)
+        {
+            state.ShadowCascadeCount = 2;
+            state.SoftShadows = false;
+        }
+
         state = GameSettings.ResolvePresetLabel(state);
         GameSettings.ApplyGraphics(state);
         RefreshAdvancedValueLabels();
@@ -1023,6 +1053,7 @@ public sealed class PauseMenuView : MonoBehaviour
 
     GraphicsSettingsState ReadAdvancedGraphicsControls()
     {
+        var shadowTier = _shadowQualityDropdown != null ? _shadowQualityDropdown.value : 1;
         return new GraphicsSettingsState
         {
             RenderScale = _renderScaleSlider != null ? _renderScaleSlider.value : GameSettings.GraphicsMaxRenderScale,
@@ -1031,6 +1062,7 @@ public sealed class PauseMenuView : MonoBehaviour
             FarClip = GameSettings.GraphicsLockedFarClip,
             AdditionalLightShadows = _extraShadowsToggle != null && _extraShadowsToggle.isOn,
             Ssao = _ssaoToggle != null && _ssaoToggle.isOn,
+            MainLightShadowmapResolution = GameSettings.ShadowResolutionFromTierIndex(shadowTier),
         };
     }
 
